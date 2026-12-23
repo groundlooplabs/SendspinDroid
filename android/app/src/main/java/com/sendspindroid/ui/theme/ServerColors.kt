@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.sendspindroid.sendspin.protocol.ColorState
 
@@ -110,9 +111,25 @@ fun ServerColorTheme(colors: ColorState?, blend: Boolean = true, content: @Compo
  */
 val LocalServerColors = compositionLocalOf { false }
 
+/**
+ * This scheme's background fading down the screen toward [fraction] of the
+ * way to black, or to white in light mode.
+ *
+ * The contrast the spec guarantees holds all the way down. In dark mode the
+ * text and `on_dark` are lighter than `background_dark` by 4.5:1, and moving
+ * the background toward black only widens that; light mode is the reverse.
+ */
+fun ColorScheme.fadingBackground(dark: Boolean, fraction: Float): Brush = Brush.verticalGradient(
+    listOf(background, mix(background, if (dark) Color.Black else Color.White, fraction))
+)
+
 /** One of the roles [withServerColors] sets, on its way to [color]. */
 @Composable
 private fun blendTo(color: Color, spec: AnimationSpec<Color>): Color =
     animateColorAsState(color, spec, label = "serverColor").value
 
-private const val BlendMillis = 600
+/** How long a change of palette takes to blend in. */
+internal const val BlendMillis = 600
+
+/** How far toward black or white [fadingBackground] ends under a server's palette. */
+internal const val BackgroundFade = 0.85f

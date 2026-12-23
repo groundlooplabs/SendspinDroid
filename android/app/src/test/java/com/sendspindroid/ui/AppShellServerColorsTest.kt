@@ -128,11 +128,17 @@ class AppShellServerColorsTest {
 
     @Test
     @Config(qualifiers = "w960dp-h540dp-land")
-    fun `on a TV, connected, the menu rail and Now Playing take the server background`() {
+    fun `on a TV, connected, the server background fades down the menu rail and Now Playing`() {
         val screen = show(FormFactor.TV, connected)
 
-        assertServerBackground("menu rail", screen[2, screen.height / 2])
-        assertServerBackground("Now Playing", screen[screen.width - 2, screen.height - 2])
+        listOf("menu rail" to 2, "Now Playing" to screen.width - 2).forEach { (where, x) ->
+            assertServerBackground("$where, top", screen[x, 0])
+            val bottom = screen[x, screen.height - 1]
+            assertTrue("$where, bottom is $bottom", bottom.red < background.red * 0.25f)
+            // Never lighter on the way down, so text keeps its contrast
+            val reds = (0 until screen.height step 20).map { screen[x, it].red }
+            assertTrue(reds.zipWithNext().all { (above, below) -> below <= above + 1.5f / 255 })
+        }
     }
 
     @Test

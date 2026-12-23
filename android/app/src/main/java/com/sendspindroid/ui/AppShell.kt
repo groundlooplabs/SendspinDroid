@@ -1,5 +1,9 @@
 package com.sendspindroid.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,7 +58,12 @@ import com.sendspindroid.ui.main.MainActivityViewModel
 import com.sendspindroid.ui.main.NowPlayingScreen
 import com.sendspindroid.ui.main.components.ConnectionStatusDot
 import com.sendspindroid.ui.adaptive.FormFactor
+import com.sendspindroid.ui.theme.BackgroundFade
+import com.sendspindroid.ui.theme.BlendMillis
+import com.sendspindroid.ui.theme.LocalIsDarkTheme
+import com.sendspindroid.ui.theme.LocalServerColors
 import com.sendspindroid.ui.theme.ServerColorTheme
+import com.sendspindroid.ui.theme.fadingBackground
 
 /**
  * Root Compose shell for the entire app.
@@ -443,9 +453,20 @@ private fun TvAppShell(
     val material = MaterialTheme.colorScheme
     // Not blended out of when leaving: the server list keeps the Material colors
     ServerColorTheme(serverColors.takeIf { connected }, blend = connected) {
+        // Only the server's palette fades. The server list is not blended to,
+        // so its background is even from its first frame.
+        val fade by animateFloatAsState(
+            targetValue = if (LocalServerColors.current) BackgroundFade else 0f,
+            animationSpec = if (connected) tween(BlendMillis) else snap(),
+            label = "backgroundFade"
+        )
         Surface(
-            modifier = modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
+            modifier = modifier
+                .fillMaxSize()
+                .background(
+                    MaterialTheme.colorScheme.fadingBackground(LocalIsDarkTheme.current, if (connected) fade else 0f)
+                ),
+            color = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground
         ) {
             TvShell(
