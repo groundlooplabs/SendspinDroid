@@ -123,6 +123,22 @@ class NowPlayingFitTest {
     }
 
     @Test
+    @Config(qualifiers = "w960dp-h540dp-land")
+    fun `a TV keeps every control in one row beside art under half the screen`() {
+        show(FormFactor.TV)
+
+        listOf(previous, play, next, switchGroup).forEach(::assertOnScreen)
+        assertTrue(switchGroup.bounds().left >= next.bounds().right)
+        val centers = listOf(previous, play, next, switchGroup).map { it.bounds().let { b -> (b.top + b.bottom).value / 2 } }
+        // Play has focus, and is drawn a tenth larger from the same corner bounds
+        centers.forEach { assertEquals(centers.first(), it, 4f) }
+        val art = composeTestRule.onNodeWithContentDescription("Album artwork").bounds()
+        assertEquals((art.right - art.left).value, (art.bottom - art.top).value, 1f)
+        assertTrue("art is $art", (art.right - art.left).value < 960f / 2)
+        assertTrue(art.right <= previous.bounds().left)
+    }
+
+    @Test
     @Config(qualifiers = "w535dp-h425dp-land")
     fun `a square floating window fits everything`() {
         show(FormFactor.PHONE)

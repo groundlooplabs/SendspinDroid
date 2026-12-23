@@ -91,7 +91,7 @@ object AdaptiveDefaults {
         FormFactor.PHONE -> 72.dp
         FormFactor.TABLET_7 -> 88.dp
         FormFactor.TABLET_10 -> 88.dp
-        FormFactor.TV -> 96.dp
+        FormFactor.TV -> 72.dp
         FormFactor.HEADUNIT -> 96.dp
     }
 
@@ -100,7 +100,7 @@ object AdaptiveDefaults {
         FormFactor.PHONE -> 56.dp
         FormFactor.TABLET_7 -> 72.dp
         FormFactor.TABLET_10 -> 72.dp
-        FormFactor.TV -> 80.dp
+        FormFactor.TV -> 56.dp
         FormFactor.HEADUNIT -> 80.dp
     }
 
@@ -111,7 +111,7 @@ object AdaptiveDefaults {
         FormFactor.PHONE -> 280.dp
         FormFactor.TABLET_7 -> 320.dp
         FormFactor.TABLET_10 -> 400.dp
-        FormFactor.TV -> 500.dp
+        FormFactor.TV -> 340.dp
         FormFactor.HEADUNIT -> 400.dp
     }
 
@@ -163,7 +163,7 @@ object AdaptiveDefaults {
         FormFactor.PHONE -> 48.dp
         FormFactor.TABLET_7 -> 48.dp
         FormFactor.TABLET_10 -> 48.dp
-        FormFactor.TV -> 64.dp
+        FormFactor.TV -> 56.dp
         FormFactor.HEADUNIT -> 64.dp
     }
 
@@ -179,13 +179,13 @@ object AdaptiveDefaults {
 
     /** Track progress bar thickness. TV uses a thicker bar for 10-foot visibility. */
     fun progressBarHeight(formFactor: FormFactor): Dp = when (formFactor) {
-        FormFactor.TV -> 12.dp
+        FormFactor.TV -> 8.dp
         else -> 4.dp
     }
 
     /** Track progress bar corner radius, matching half of the bar height. */
     fun progressBarCornerRadius(formFactor: FormFactor): Dp = when (formFactor) {
-        FormFactor.TV -> 6.dp
+        FormFactor.TV -> 4.dp
         else -> 2.dp
     }
 
