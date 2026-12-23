@@ -3,7 +3,6 @@ package com.sendspindroid.ui.settings
 import android.app.Application
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -61,7 +60,8 @@ class SettingsServerColorsTest {
         }
     }
 
-    private val albumColorsSwitch = isToggleable() and hasParent(hasText("Album colors"))
+    // The row, label and all, is the switch
+    private val albumColorsSwitch = isToggleable() and hasText("Album colors")
 
     @Test
     fun `the switch is on, and turning it off is saved`() {

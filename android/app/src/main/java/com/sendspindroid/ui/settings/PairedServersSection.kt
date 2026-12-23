@@ -198,7 +198,7 @@ private fun PairedServerRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (isTv) Modifier.clickable(onClick = onForgetClick) else Modifier)
+            .then(if (isTv) Modifier.tvRowHighlight().clickable(onClick = onForgetClick) else Modifier)
             .padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

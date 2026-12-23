@@ -12,10 +12,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -78,8 +78,7 @@ import com.sendspindroid.ui.adaptive.LocalFormFactor
 import com.sendspindroid.ui.adaptive.TvInitialFocus
 import com.sendspindroid.ui.adaptive.TvKeyboardGate
 import com.sendspindroid.ui.adaptive.rememberTvKeyboardGate
-import com.sendspindroid.ui.adaptive.TvOverscanHorizontal
-import com.sendspindroid.ui.adaptive.TvOverscanVertical
+import com.sendspindroid.ui.adaptive.tvFocusRing
 import com.sendspindroid.ui.adaptive.tvFocusable
 import com.sendspindroid.ui.theme.SendSpinTheme
 import androidx.compose.ui.text.font.FontFamily
@@ -145,304 +144,306 @@ fun SettingsScreen(
     var showCodecDialog by remember { mutableStateOf(false) }
 
     val isTv = LocalFormFactor.current == FormFactor.TV
-    val playerNameFocusRequester = remember { FocusRequester() }
     val dynamicPairingFocusRequester = remember { FocusRequester() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
-                navigationIcon = {
-                    // A remote has its own Back button, and an arrow that
-                    // takes focus first is one reflex OK away from leaving.
-                    if (!isTv) {
+    val section: @Composable (SettingsSection) -> Unit = { section ->
+        when (section) {
+            SettingsSection.PLAYER -> {
+                TextPreference(
+                    title = stringResource(R.string.pref_player_name_title),
+                    summary = playerName.ifEmpty { stringResource(R.string.pref_player_name_summary) },
+                    onClick = { showPlayerNameDialog = true }
+                )
+            }
+
+            SettingsSection.PAIRING -> {
+                PairingTokenPreference(token = viewModel.pairingToken())
+                PairingClientId(clientId = viewModel.clientId)
+                PairedServersSection(
+                    servers = pairedServers,
+                    lastOutcome = lastPairingOutcome,
+                    onForget = { viewModel.forgetPairedServer(it.pskId) },
+                    afterListFocusRequester = dynamicPairingFocusRequester
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.pref_dynamic_pairing_code_title),
+                    summary = stringResource(R.string.pref_dynamic_pairing_code_summary),
+                    checked = dynamicPairingCodeEnabled,
+                    onCheckedChange = { viewModel.setDynamicPairingCodeEnabled(it) },
+                    modifier = Modifier.focusRequester(dynamicPairingFocusRequester)
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.pref_unpaired_access_title),
+                    summary = stringResource(R.string.pref_unpaired_access_summary),
+                    checked = unpairedAccessEnabled,
+                    onCheckedChange = { viewModel.setUnpairedAccessEnabled(it) }
+                )
+            }
+
+            SettingsSection.DISPLAY -> {
+                // A TV has no system bars to hide and ignores the Head Unit
+                // layout, so neither setting is offered there.
+                if (!isTv) {
+                    SwitchPreference(
+                        title = stringResource(R.string.pref_full_screen_title),
+                        summary = stringResource(R.string.pref_full_screen_summary),
+                        checked = fullscreenMode,
+                        onCheckedChange = { viewModel.setFullscreenMode(it) }
+                    )
+                }
+                SwitchPreference(
+                    title = stringResource(R.string.pref_keep_screen_on_title),
+                    summary = stringResource(R.string.pref_keep_screen_on_summary),
+                    checked = keepScreenOn,
+                    onCheckedChange = { viewModel.setKeepScreenOn(it) }
+                )
+                if (!isTv) {
+                    SegmentedButtonPreference(
+                        title = stringResource(R.string.pref_layout_mode_title),
+                        summary = stringResource(R.string.pref_layout_mode_summary),
+                        options = listOf(
+                            stringResource(R.string.pref_layout_mode_auto) to UserSettings.LayoutMode.AUTO,
+                            stringResource(R.string.pref_layout_mode_headunit) to UserSettings.LayoutMode.HEADUNIT
+                        ),
+                        selectedOption = layoutMode,
+                        onOptionSelected = { viewModel.setLayoutMode(it) }
+                    )
+                }
+                SegmentedButtonPreference(
+                    title = stringResource(R.string.pref_theme_mode_title),
+                    summary = stringResource(R.string.pref_theme_mode_summary),
+                    options = listOf(
+                        stringResource(R.string.pref_theme_mode_system) to UserSettings.ThemeMode.SYSTEM,
+                        stringResource(R.string.pref_theme_mode_light) to UserSettings.ThemeMode.LIGHT,
+                        stringResource(R.string.pref_theme_mode_dark) to UserSettings.ThemeMode.DARK
+                    ),
+                    selectedOption = themeMode,
+                    onOptionSelected = { viewModel.setThemeMode(it) }
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.pref_server_colors_title),
+                    summary = stringResource(R.string.pref_server_colors_summary),
+                    checked = serverColors,
+                    onCheckedChange = { viewModel.setServerColors(it) }
+                )
+            }
+
+            SettingsSection.AUDIO -> {
+                SyncOffsetPreference(
+                    offset = syncOffset,
+                    onDecrease = { viewModel.decreaseSyncOffset() },
+                    onIncrease = { viewModel.increaseSyncOffset() },
+                    onValueClick = { showSyncOffsetDialog = true }
+                )
+                CodecPreference(
+                    title = stringResource(R.string.pref_codec_title),
+                    summary = getCodecDisplayName(preferredCodec),
+                    onClick = { showCodecDialog = true }
+                )
+            }
+
+            SettingsSection.PERFORMANCE -> {
+                SwitchPreference(
+                    title = stringResource(R.string.pref_low_memory_title),
+                    summary = stringResource(R.string.pref_low_memory_summary),
+                    checked = lowMemoryMode,
+                    onCheckedChange = {
+                        if (viewModel.setLowMemoryMode(it)) {
+                            showRestartDialog = true
+                        }
+                    }
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.pref_high_power_mode_title),
+                    summary = stringResource(R.string.pref_high_power_mode_summary),
+                    checked = highPowerMode,
+                    onCheckedChange = { viewModel.setHighPowerMode(it) }
+                )
+                if (highPowerMode) {
+                    val context = LocalContext.current
+                    TextPreference(
+                        title = if (batteryOptExempt) {
+                            stringResource(R.string.pref_battery_opt_exempt)
+                        } else {
+                            stringResource(R.string.pref_battery_opt_not_exempt)
+                        },
+                        summary = "",
+                        enabled = !batteryOptExempt,
+                        onClick = {
+                            openBatteryOptimizationSettings(context)
+                            // Refresh status when user returns
+                            viewModel.refreshBatteryOptExempt()
+                        }
+                    )
+                }
+                // Waiting for a server needs no default server to start for;
+                // searching connects to the default one.
+                val waitsForServer = !UserSettings.searchForServers
+                SwitchPreference(
+                    title = stringResource(R.string.pref_auto_start_title),
+                    summary = if (waitsForServer) {
+                        stringResource(
+                            if (autoStartOnBoot) R.string.pref_auto_start_summary_waiting_on
+                            else R.string.pref_auto_start_summary_waiting_off
+                        )
+                    } else if (!hasDefaultServer) {
+                        stringResource(R.string.pref_auto_start_no_default)
+                    } else if (autoStartOnBoot) {
+                        stringResource(R.string.pref_auto_start_summary_on, defaultServerName)
+                    } else {
+                        stringResource(R.string.pref_auto_start_summary_off)
+                    },
+                    checked = autoStartOnBoot,
+                    onCheckedChange = {
+                        if (waitsForServer || hasDefaultServer) {
+                            viewModel.setAutoStartOnBoot(it)
+                        }
+                    }
+                )
+            }
+
+            SettingsSection.DEBUG -> {
+                // Anonymous, opt-in telemetry (off by default).
+                var telemetryEnabled by remember { mutableStateOf(Telemetry.isEnabled()) }
+                SwitchPreference(
+                    title = stringResource(R.string.pref_telemetry_title),
+                    summary = stringResource(R.string.pref_telemetry_summary),
+                    checked = telemetryEnabled,
+                    onCheckedChange = {
+                        telemetryEnabled = it
+                        Telemetry.setEnabled(it)
+                    }
+                )
+                if (telemetryEnabled) {
+                    TextPreference(
+                        title = stringResource(R.string.pref_telemetry_reset_title),
+                        summary = stringResource(R.string.pref_telemetry_reset_summary),
+                        onClick = { Telemetry.resetInstallId() }
+                    )
+                }
+
+                // Log level selector (6-option segmented row)
+                val levels = listOf(
+                    LogLevel.OFF to R.string.log_level_off,
+                    LogLevel.ERROR to R.string.log_level_error,
+                    LogLevel.WARN to R.string.log_level_warn,
+                    LogLevel.INFO to R.string.log_level_info,
+                    LogLevel.DEBUG to R.string.log_level_debug,
+                    LogLevel.VERBOSE to R.string.log_level_verbose,
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.pref_log_level_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        levels.forEachIndexed { index, (lvl, labelRes) ->
+                            SegmentedButton(
+                                modifier = Modifier.tvFocusRing(shape = CircleShape, focusScale = 1f),
+                                selected = logLevel == lvl,
+                                onClick = { viewModel.setLogLevel(lvl) },
+                                shape = SegmentedButtonDefaults.itemShape(index = index, count = levels.size)
+                            ) {
+                                Text(
+                                    text = stringResource(labelRes),
+                                    maxLines = 1,
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    val (sizeKb, fileCount) = logFileStats
+                    Text(
+                        text = stringResource(
+                            R.string.pref_log_level_summary,
+                            stringResource(levels.first { it.first == logLevel }.second),
+                            sizeKb,
+                            fileCount,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                if (canShare) {
+                    TextPreference(
+                        title = stringResource(R.string.pref_report_problem_title),
+                        summary = stringResource(R.string.pref_report_problem_summary),
+                        onClick = onReportProblem
+                    )
+
+                    TextPreference(
+                        title = stringResource(R.string.pref_export_logs_title),
+                        summary = if (logFileStats.second > 0) {
+                            stringResource(R.string.pref_export_logs_summary)
+                        } else {
+                            stringResource(R.string.pref_export_logs_summary_empty)
+                        },
+                        enabled = logFileStats.second > 0,
+                        onClick = onExportLogs
+                    )
+                }
+
+                TextPreference(
+                    title = stringResource(R.string.pref_clear_logs_title),
+                    summary = stringResource(R.string.pref_clear_logs_summary),
+                    enabled = logFileStats.second > 0,
+                    onClick = { viewModel.clearLogs() }
+                )
+            }
+
+            SettingsSection.ABOUT -> {
+                TextPreference(
+                    title = stringResource(R.string.pref_version_title),
+                    summary = appVersion,
+                    enabled = false,
+                    onClick = {}
+                )
+            }
+        }
+    }
+
+    if (isTv) {
+        TvSettingsPanes(content = section)
+    } else {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.settings_title)) },
+                    navigationIcon = {
                         IconButton(onClick = onNavigateBack) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(R.string.wizard_back)
                             )
                         }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                modifier = if (isTv) Modifier.padding(top = TvOverscanVertical).tvColumn() else Modifier
-            )
-        }
-    ) { paddingValues ->
-        // Here, not above the Scaffold: its content is composed during layout,
-        // after an effect outside it would already have run.
-        TvInitialFocus(playerNameFocusRequester)
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .then(if (isTv) Modifier.padding(bottom = TvOverscanVertical).tvColumn() else Modifier)
-                .verticalScroll(rememberScrollState())
-        ) {
-            // Player Category
-            PreferenceCategory(title = stringResource(R.string.pref_category_player))
-            TextPreference(
-                title = stringResource(R.string.pref_player_name_title),
-                summary = playerName.ifEmpty { stringResource(R.string.pref_player_name_summary) },
-                onClick = { showPlayerNameDialog = true },
-                modifier = Modifier.focusRequester(playerNameFocusRequester)
-            )
-
-            // Pairing Category
-            PreferenceCategory(title = stringResource(R.string.pairing_category))
-            PairingTokenPreference(token = viewModel.pairingToken())
-            PairingClientId(clientId = viewModel.clientId)
-            PairedServersSection(
-                servers = pairedServers,
-                lastOutcome = lastPairingOutcome,
-                onForget = { viewModel.forgetPairedServer(it.pskId) },
-                afterListFocusRequester = dynamicPairingFocusRequester
-            )
-            SwitchPreference(
-                title = stringResource(R.string.pref_dynamic_pairing_code_title),
-                summary = stringResource(R.string.pref_dynamic_pairing_code_summary),
-                checked = dynamicPairingCodeEnabled,
-                onCheckedChange = { viewModel.setDynamicPairingCodeEnabled(it) },
-                modifier = Modifier.focusRequester(dynamicPairingFocusRequester)
-            )
-            SwitchPreference(
-                title = stringResource(R.string.pref_unpaired_access_title),
-                summary = stringResource(R.string.pref_unpaired_access_summary),
-                checked = unpairedAccessEnabled,
-                onCheckedChange = { viewModel.setUnpairedAccessEnabled(it) }
-            )
-
-            // Display Category
-            PreferenceCategory(title = stringResource(R.string.pref_category_display))
-            // A TV has no system bars to hide and ignores the Head Unit
-            // layout, so neither setting is offered there.
-            if (!isTv) {
-                SwitchPreference(
-                    title = stringResource(R.string.pref_full_screen_title),
-                    summary = stringResource(R.string.pref_full_screen_summary),
-                    checked = fullscreenMode,
-                    onCheckedChange = { viewModel.setFullscreenMode(it) }
-                )
-            }
-            SwitchPreference(
-                title = stringResource(R.string.pref_keep_screen_on_title),
-                summary = stringResource(R.string.pref_keep_screen_on_summary),
-                checked = keepScreenOn,
-                onCheckedChange = { viewModel.setKeepScreenOn(it) }
-            )
-            if (!isTv) {
-                SegmentedButtonPreference(
-                    title = stringResource(R.string.pref_layout_mode_title),
-                    summary = stringResource(R.string.pref_layout_mode_summary),
-                    options = listOf(
-                        stringResource(R.string.pref_layout_mode_auto) to UserSettings.LayoutMode.AUTO,
-                        stringResource(R.string.pref_layout_mode_headunit) to UserSettings.LayoutMode.HEADUNIT
-                    ),
-                    selectedOption = layoutMode,
-                    onOptionSelected = { viewModel.setLayoutMode(it) }
-                )
-            }
-            SegmentedButtonPreference(
-                title = stringResource(R.string.pref_theme_mode_title),
-                summary = stringResource(R.string.pref_theme_mode_summary),
-                options = listOf(
-                    stringResource(R.string.pref_theme_mode_system) to UserSettings.ThemeMode.SYSTEM,
-                    stringResource(R.string.pref_theme_mode_light) to UserSettings.ThemeMode.LIGHT,
-                    stringResource(R.string.pref_theme_mode_dark) to UserSettings.ThemeMode.DARK
-                ),
-                selectedOption = themeMode,
-                onOptionSelected = { viewModel.setThemeMode(it) }
-            )
-            SwitchPreference(
-                title = stringResource(R.string.pref_server_colors_title),
-                summary = stringResource(R.string.pref_server_colors_summary),
-                checked = serverColors,
-                onCheckedChange = { viewModel.setServerColors(it) }
-            )
-
-            // Audio Category
-            PreferenceCategory(title = stringResource(R.string.pref_category_audio))
-            SyncOffsetPreference(
-                offset = syncOffset,
-                onDecrease = { viewModel.decreaseSyncOffset() },
-                onIncrease = { viewModel.increaseSyncOffset() },
-                onValueClick = { showSyncOffsetDialog = true }
-            )
-            CodecPreference(
-                title = stringResource(R.string.pref_codec_title),
-                summary = getCodecDisplayName(preferredCodec),
-                onClick = { showCodecDialog = true }
-            )
-
-            // Performance Category
-            PreferenceCategory(title = stringResource(R.string.pref_category_performance))
-            SwitchPreference(
-                title = stringResource(R.string.pref_low_memory_title),
-                summary = stringResource(R.string.pref_low_memory_summary),
-                checked = lowMemoryMode,
-                onCheckedChange = {
-                    if (viewModel.setLowMemoryMode(it)) {
-                        showRestartDialog = true
-                    }
-                }
-            )
-            SwitchPreference(
-                title = stringResource(R.string.pref_high_power_mode_title),
-                summary = stringResource(R.string.pref_high_power_mode_summary),
-                checked = highPowerMode,
-                onCheckedChange = { viewModel.setHighPowerMode(it) }
-            )
-            if (highPowerMode) {
-                val context = LocalContext.current
-                TextPreference(
-                    title = if (batteryOptExempt) {
-                        stringResource(R.string.pref_battery_opt_exempt)
-                    } else {
-                        stringResource(R.string.pref_battery_opt_not_exempt)
                     },
-                    summary = "",
-                    enabled = !batteryOptExempt,
-                    onClick = {
-                        openBatteryOptimizationSettings(context)
-                        // Refresh status when user returns
-                        viewModel.refreshBatteryOptExempt()
-                    }
-                )
-            }
-            // Waiting for a server needs no default server to start for;
-            // searching connects to the default one.
-            val waitsForServer = !UserSettings.searchForServers
-            SwitchPreference(
-                title = stringResource(R.string.pref_auto_start_title),
-                summary = if (waitsForServer) {
-                    stringResource(
-                        if (autoStartOnBoot) R.string.pref_auto_start_summary_waiting_on
-                        else R.string.pref_auto_start_summary_waiting_off
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface
                     )
-                } else if (!hasDefaultServer) {
-                    stringResource(R.string.pref_auto_start_no_default)
-                } else if (autoStartOnBoot) {
-                    stringResource(R.string.pref_auto_start_summary_on, defaultServerName)
-                } else {
-                    stringResource(R.string.pref_auto_start_summary_off)
-                },
-                checked = autoStartOnBoot,
-                onCheckedChange = {
-                    if (waitsForServer || hasDefaultServer) {
-                        viewModel.setAutoStartOnBoot(it)
-                    }
-                }
-            )
-
-            // Debug Category
-            PreferenceCategory(title = stringResource(R.string.pref_category_debug))
-
-            // Anonymous, opt-in telemetry (off by default).
-            var telemetryEnabled by remember { mutableStateOf(Telemetry.isEnabled()) }
-            SwitchPreference(
-                title = stringResource(R.string.pref_telemetry_title),
-                summary = stringResource(R.string.pref_telemetry_summary),
-                checked = telemetryEnabled,
-                onCheckedChange = {
-                    telemetryEnabled = it
-                    Telemetry.setEnabled(it)
-                }
-            )
-            if (telemetryEnabled) {
-                TextPreference(
-                    title = stringResource(R.string.pref_telemetry_reset_title),
-                    summary = stringResource(R.string.pref_telemetry_reset_summary),
-                    onClick = { Telemetry.resetInstallId() }
                 )
             }
-
-            // Log level selector (6-option segmented row)
-            val levels = listOf(
-                LogLevel.OFF to R.string.log_level_off,
-                LogLevel.ERROR to R.string.log_level_error,
-                LogLevel.WARN to R.string.log_level_warn,
-                LogLevel.INFO to R.string.log_level_info,
-                LogLevel.DEBUG to R.string.log_level_debug,
-                LogLevel.VERBOSE to R.string.log_level_verbose,
-            )
+        ) { paddingValues ->
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .verticalScroll(rememberScrollState())
             ) {
-                Text(
-                    text = stringResource(R.string.pref_log_level_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    levels.forEachIndexed { index, (lvl, labelRes) ->
-                        SegmentedButton(
-                            selected = logLevel == lvl,
-                            onClick = { viewModel.setLogLevel(lvl) },
-                            shape = SegmentedButtonDefaults.itemShape(index = index, count = levels.size)
-                        ) {
-                            Text(
-                                text = stringResource(labelRes),
-                                maxLines = 1,
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        }
-                    }
+                SettingsSection.entries.forEach {
+                    PreferenceCategory(title = stringResource(it.title))
+                    section(it)
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                val (sizeKb, fileCount) = logFileStats
-                Text(
-                    text = stringResource(
-                        R.string.pref_log_level_summary,
-                        stringResource(levels.first { it.first == logLevel }.second),
-                        sizeKb,
-                        fileCount,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+
+                Spacer(modifier = Modifier.height(32.dp))
             }
-
-            if (canShare) {
-                TextPreference(
-                    title = stringResource(R.string.pref_report_problem_title),
-                    summary = stringResource(R.string.pref_report_problem_summary),
-                    onClick = onReportProblem
-                )
-
-                TextPreference(
-                    title = stringResource(R.string.pref_export_logs_title),
-                    summary = if (logFileStats.second > 0) {
-                        stringResource(R.string.pref_export_logs_summary)
-                    } else {
-                        stringResource(R.string.pref_export_logs_summary_empty)
-                    },
-                    enabled = logFileStats.second > 0,
-                    onClick = onExportLogs
-                )
-            }
-
-            TextPreference(
-                title = stringResource(R.string.pref_clear_logs_title),
-                summary = stringResource(R.string.pref_clear_logs_summary),
-                enabled = logFileStats.second > 0,
-                onClick = { viewModel.clearLogs() }
-            )
-
-            // About Category
-            PreferenceCategory(title = stringResource(R.string.pref_category_about))
-            TextPreference(
-                title = stringResource(R.string.pref_version_title),
-                summary = appVersion,
-                enabled = false,
-                onClick = {}
-            )
-
-            Spacer(modifier = Modifier.height(32.dp))
         }
     }
 
@@ -495,17 +496,6 @@ fun SettingsScreen(
         )
     }
 }
-
-/**
- * The column the bar and the list keep to on a TV. A phone list stretched
- * across 960dp puts its labels and switches at the edges of the screen,
- * which a TV may cut off, and is hard to follow from across a room.
- */
-private fun Modifier.tvColumn(): Modifier = this
-    .fillMaxWidth()
-    .padding(horizontal = TvOverscanHorizontal)
-    .wrapContentWidth()
-    .widthIn(max = 720.dp)
 
 // ============================================================================
 // Preference Components
@@ -663,7 +653,8 @@ private fun SwitchPreference(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
+            .tvRowHighlight()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -682,7 +673,8 @@ private fun SwitchPreference(
         Spacer(modifier = Modifier.width(16.dp))
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange
+            // The row is the control, so a remote has one stop, not two
+            onCheckedChange = null
         )
     }
 }
@@ -698,6 +690,7 @@ private fun TextPreference(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .tvRowHighlight()
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp)
     ) {
@@ -727,6 +720,7 @@ private fun CodecPreference(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .tvRowHighlight()
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -771,6 +765,7 @@ private fun SyncOffsetPreference(
                         else -> false
                     }
                 }
+                .tvRowHighlight()
                 .clickable(onClick = onValueClick)
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -897,6 +892,7 @@ private fun <T> SegmentedButtonPreference(
         ) {
             options.forEachIndexed { index, (label, value) ->
                 SegmentedButton(
+                    modifier = Modifier.tvFocusRing(shape = CircleShape, focusScale = 1f),
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
                     onClick = { onOptionSelected(value) },
                     selected = selectedOption == value

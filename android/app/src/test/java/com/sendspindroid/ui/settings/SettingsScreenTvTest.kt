@@ -1,6 +1,8 @@
 package com.sendspindroid.ui.settings
 
 import android.app.Application
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.InterceptPlatformTextInput
@@ -33,9 +35,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Settings driven by a remote: where focus starts, that Down from the Theme
- * row reaches Album colors and then the sync offset, and which controls are
- * focus stops at all.
+ * Settings driven by a remote: moving between the categories and their
+ * settings, that Down from the Theme row reaches Album colors, and which
+ * controls are focus stops at all.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w960dp-h540dp")
@@ -51,11 +53,14 @@ class SettingsScreenTvTest {
     // Not hasSetTextAction(): on a TV the field is read-only until OK, which leaves out SetText.
     private val textField = SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)
 
+    private lateinit var backDispatcher: OnBackPressedDispatcher
+
     /** Input sessions started by the screen's text fields: each one opens the keyboard. */
     private var keyboardsOpened = 0
 
     private fun show(formFactor: FormFactor, canShare: Boolean = true) {
         composeTestRule.setContent {
+            backDispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             InterceptPlatformTextInput(
                 interceptor = { request, nextHandler ->
                     keyboardsOpened++
@@ -78,19 +83,84 @@ class SettingsScreenTvTest {
         }
     }
 
+    /** Opens a category from the list at the left, as OK on it does. */
+    private fun open(category: String) {
+        composeTestRule.onNodeWithText(category).performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    private fun press(key: Key) {
+        composeTestRule.onRoot().performKeyInput { pressKey(key) }
+        composeTestRule.waitForIdle()
+    }
+
     @Test
-    fun `on a TV focus starts on Player Name, not the back arrow`() {
+    fun `on a TV focus starts on the first category, with its settings beside it`() {
         show(FormFactor.TV)
 
-        composeTestRule.onNodeWithText("Player Name").assertIsFocused()
+        composeTestRule.onNodeWithText("Player").assertIsFocused()
+        composeTestRule.onNodeWithText("Player Name").assertExists()
+        composeTestRule.onAllNodesWithText("Album colors").assertCountEquals(0)
         composeTestRule.onAllNodes(
             SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Back"))
         ).assertCountEquals(0)
     }
 
     @Test
-    fun `on a TV Down from the Theme row reaches Album colors, then the sync offset row`() {
+    fun `on a TV moving down the categories shows each one's settings`() {
         show(FormFactor.TV)
+
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+
+        composeTestRule.onNodeWithText("Display").assertIsFocused()
+        composeTestRule.onNodeWithText("Album colors").assertExists()
+        composeTestRule.onAllNodesWithText("Player Name").assertCountEquals(0)
+    }
+
+    @Test
+    fun `on a TV Right enters a category's settings, and Left returns to that category`() {
+        show(FormFactor.TV)
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+
+        press(Key.DirectionRight)
+        composeTestRule.onNodeWithText("Keep Screen On").assertIsFocused()
+
+        press(Key.DirectionLeft)
+        composeTestRule.onNodeWithText("Display").assertIsFocused()
+        composeTestRule.onNodeWithText("Album colors").assertExists()
+    }
+
+    @Test
+    fun `on a TV Back returns to the category from a row that uses Left itself`() {
+        show(FormFactor.TV)
+        open("Audio Sync")
+        composeTestRule.onNodeWithText("Manual Sync Offset").assertIsFocused()
+
+        composeTestRule.runOnUiThread { backDispatcher.onBackPressed() }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Audio Sync").assertIsFocused()
+    }
+
+    @Test
+    fun `a switch is one control, the row with its label`() {
+        show(FormFactor.TV)
+        open("Display")
+
+        composeTestRule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+            .assertCountEquals(2)
+        val before = viewModel.keepScreenOn.value
+        composeTestRule.onNodeWithText("Keep Screen On").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(!before, viewModel.keepScreenOn.value)
+    }
+
+    @Test
+    fun `on a TV Down from the Theme row reaches Album colors`() {
+        show(FormFactor.TV)
+        open("Display")
         // The rightmost segment: the one Down used to carry past the - value + buttons.
         val dark = composeTestRule.onNodeWithText("Dark")
         dark.requestFocus()
@@ -98,14 +168,12 @@ class SettingsScreenTvTest {
         dark.performKeyInput { pressKey(Key.DirectionDown) }
         val albumColors = composeTestRule.onNodeWithText("Album colors")
         albumColors.assertIsFocused()
-
-        albumColors.performKeyInput { pressKey(Key.DirectionDown) }
-        composeTestRule.onNodeWithText("Manual Sync Offset").assertIsFocused()
     }
 
     @Test
     fun `on a TV Left and Right on the sync offset row step the offset`() {
         show(FormFactor.TV)
+        open("Audio Sync")
         val row = composeTestRule.onNodeWithText("Manual Sync Offset")
         row.performScrollTo().requestFocus()
         val before = viewModel.syncOffset.value
@@ -126,6 +194,7 @@ class SettingsScreenTvTest {
     @Config(qualifiers = DIALOG_TEXT_FIELD_SCREEN)
     fun `on a TV OK on the sync offset row opens the dialog on its text field`() {
         show(FormFactor.TV)
+        open("Audio Sync")
         val row = composeTestRule.onNodeWithText("Manual Sync Offset")
         row.performScrollTo().requestFocus()
 
@@ -142,11 +211,9 @@ class SettingsScreenTvTest {
     @Test
     fun `on a TV the pairing token and client id are not focus stops`() {
         show(FormFactor.TV)
-        composeTestRule.onNodeWithText("Player Name").assertIsFocused()
-
-        // Down to the QR code, then Down past the token and the client id.
-        composeTestRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
-        composeTestRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        // On the QR code, then Down past the token and the client id.
+        open("Pairing")
+        press(Key.DirectionDown)
 
         composeTestRule.onNodeWithText("Dynamic pairing code").assertIsFocused()
         composeTestRule.onAllNodesWithText("Copy pairing token").assertCountEquals(0)
@@ -169,6 +236,7 @@ class SettingsScreenTvTest {
     @Test
     fun `on a TV the Head Unit layout and Full Screen Mode are not offered`() {
         show(FormFactor.TV)
+        open("Display")
 
         composeTestRule.onAllNodesWithText("Layout Mode").assertCountEquals(0)
         composeTestRule.onAllNodesWithText("Full Screen Mode").assertCountEquals(0)
@@ -177,6 +245,7 @@ class SettingsScreenTvTest {
     @Test
     fun `without a share target Report a problem and Export Debug Logs are hidden`() {
         show(FormFactor.TV, canShare = false)
+        open("Diagnostics & Feedback")
 
         composeTestRule.onAllNodesWithText("Report a problem").assertCountEquals(0)
         composeTestRule.onAllNodesWithText("Export Debug Logs").assertCountEquals(0)
@@ -186,6 +255,7 @@ class SettingsScreenTvTest {
     @Config(qualifiers = DIALOG_TEXT_FIELD_SCREEN)
     fun `on a TV the player name dialog opens on its text field`() {
         show(FormFactor.TV)
+        open("Player")
         composeTestRule.onNodeWithText("Player Name")
             .performKeyInput { pressKey(Key.DirectionCenter) }
 
@@ -196,6 +266,7 @@ class SettingsScreenTvTest {
     @Config(qualifiers = DIALOG_TEXT_FIELD_SCREEN)
     fun `on a TV the dialog's text field opens the keyboard on OK, not on focus`() {
         show(FormFactor.TV)
+        open("Player")
         composeTestRule.onNodeWithText("Player Name")
             .performKeyInput { pressKey(Key.DirectionCenter) }
         val field = composeTestRule.onNode(textField)
@@ -225,6 +296,7 @@ class SettingsScreenTvTest {
     @Test
     fun `on a TV the codec dialog opens on the selected codec`() {
         show(FormFactor.TV)
+        open("Audio Sync")
         composeTestRule.onNodeWithText("Preferred Audio Codec").performScrollTo().performClick()
 
         // The selected codec, or the first one this device can play if it cannot play that.
