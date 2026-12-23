@@ -442,6 +442,11 @@ class PlaybackService : MediaLibraryService() {
         private val _artistArtwork = MutableStateFlow<ByteArray?>(null)
         val artistArtwork: StateFlow<ByteArray?> = _artistArtwork.asStateFlow()
 
+        // Whether Now Playing has a pairing code or the Allow pairing prompt
+        // to show, for Settings, which covers it.
+        private val _pairingPrompt = MutableStateFlow(false)
+        val pairingPrompt: StateFlow<Boolean> = _pairingPrompt.asStateFlow()
+
         // The colors the server sends for the current audio (color@v1).
         // In-process, like the artist image: only the activity reads them.
         private val _serverColors = MutableStateFlow<ColorState?>(null)
@@ -765,6 +770,14 @@ class PlaybackService : MediaLibraryService() {
             PairedServers.pairingRequired.collect {
                 dialClient?.leaveIfUnpaired()
                 inboundConnections.leaveIfUnpaired()
+            }
+        }
+
+        // The offered pairing methods changed in Settings: unpaired servers are told.
+        serviceScope.launch {
+            PairedServers.methodsChanged.collect {
+                dialClient?.reconnectIfUnpaired()
+                inboundConnections.reconnectIfUnpaired()
             }
         }
 
@@ -1702,6 +1715,9 @@ class PlaybackService : MediaLibraryService() {
             is TransportState.Failed -> failureReasonToMessage(sendSpinState.reason)
             else -> null
         }
+
+        _pairingPrompt.value = connectionStateString == STATE_CONNECTED &&
+            (pairingCode != null || pairingGestureRequested)
 
         val extras = Bundle().apply {
             // Connection state

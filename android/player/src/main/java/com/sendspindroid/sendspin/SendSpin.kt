@@ -1152,6 +1152,15 @@ class SendSpin(
     }
 
     /**
+     * The pairing methods this device offers changed. They are in the
+     * `client/hello` alone, so an unpaired server learns of them only on a new
+     * connection. A paired one has no use for them and is left to play.
+     */
+    fun reconnectIfUnpaired() {
+        if (matchedPsk?.category == PskCategory.SENTINEL) disconnectForReselection()
+    }
+
+    /**
      * Say why we are leaving, then end the connection: every deliberate
      * disconnect.
      *
