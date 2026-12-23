@@ -1,6 +1,5 @@
 package com.sendspindroid.ui.main
 
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,8 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +30,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -60,7 +56,6 @@ import com.sendspindroid.ui.adaptive.TvOverscanVertical
 import com.sendspindroid.ui.adaptive.overscanSafe
 import com.sendspindroid.ui.adaptive.rememberFocusReturn
 import com.sendspindroid.ui.adaptive.rememberFocusFallback
-import com.sendspindroid.ui.adaptive.tvFocusRing
 import com.sendspindroid.ui.main.components.AlbumArtCard
 import com.sendspindroid.ui.main.components.ConnectionProgress
 import com.sendspindroid.ui.main.components.PlaybackControls
@@ -705,11 +700,10 @@ private fun NowPlayingTv(
                 artworkSource = artworkSource,
                 isBuffering = isBuffering,
                 maxWidth = AdaptiveDefaults.albumArtMaxSize(formFactor),
-                modifier = Modifier.fillMaxHeight(),
                 focusFallback = playFocusRequester
             )
 
-            Spacer(modifier = Modifier.width(32.dp))
+            Spacer(modifier = Modifier.width(40.dp))
 
             // Right: Metadata + Controls
             Column(
@@ -718,7 +712,7 @@ private fun NowPlayingTv(
                     .fillMaxHeight()
                     // The controls are disabled while nothing plays, and lose focus
                     .then(rememberFocusReturn(controlsEnabled, playFocusRequester)),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                horizontalAlignment = Alignment.Start,
                 verticalArrangement = Arrangement.Center
             ) {
                 // Track Title. The line height has to grow with the size, or
@@ -730,7 +724,7 @@ private fun NowPlayingTv(
                     lineHeight = titleSize * 1.2f,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center,
+                    textAlign = TextAlign.Start,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     letterSpacing = (-0.02).sp,
@@ -748,7 +742,7 @@ private fun NowPlayingTv(
                         text = metadataText,
                         fontSize = AdaptiveDefaults.bodyTextSize(formFactor),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
+                        textAlign = TextAlign.Start,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.fillMaxWidth()
@@ -762,7 +756,7 @@ private fun NowPlayingTv(
                         text = stringResource(R.string.album_artist_label, albumArtist),
                         fontSize = AdaptiveDefaults.captionTextSize(formFactor),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
+                        textAlign = TextAlign.Start,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.fillMaxWidth()
@@ -776,7 +770,7 @@ private fun NowPlayingTv(
                         text = stringResource(R.string.group_label, groupName),
                         fontSize = AdaptiveDefaults.captionTextSize(formFactor),
                         color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.Center,
+                        textAlign = TextAlign.Start,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -808,38 +802,16 @@ private fun NowPlayingTv(
                     onPreviousClick = onPreviousClick,
                     onPlayPauseClick = onPlayPauseClick,
                     onNextClick = onNextClick,
-                    showSecondaryRow = false,
+                    showSecondaryRow = true,
+                    secondaryInline = true,
+                    secondaryButtonSize = AdaptiveDefaults.secondaryButtonSize(formFactor),
                     playButtonSize = AdaptiveDefaults.playButtonSize(formFactor),
                     controlButtonSize = AdaptiveDefaults.controlButtonSize(formFactor),
-                    buttonGap = 24.dp,
+                    buttonGap = 20.dp,
                     playFocusRequester = playFocusRequester,
                     isSwitchGroupEnabled = controlsEnabled,
                     onSwitchGroupClick = onSwitchGroupClick
                 )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Secondary Controls Row: Switch Group
-                val secondarySize = AdaptiveDefaults.secondaryButtonSize(formFactor)
-                Row(
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Switch Group
-                    FilledTonalIconButton(
-                        onClick = onSwitchGroupClick,
-                        enabled = controlsEnabled,
-                        modifier = Modifier
-                            .size(secondarySize)
-                            .tvFocusRing(shape = CircleShape)
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_swap_horiz),
-                            contentDescription = stringResource(R.string.accessibility_switch_group_button),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
             }
         }
     }

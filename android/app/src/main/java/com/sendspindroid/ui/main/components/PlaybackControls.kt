@@ -46,6 +46,7 @@ fun PlaybackControls(
     onSwitchGroupClick: () -> Unit = {},
     playButtonSize: Dp = 72.dp,
     controlButtonSize: Dp = 56.dp,
+    secondaryButtonSize: Dp = 48.dp,
     buttonGap: Dp = 16.dp,
     playFocusRequester: FocusRequester? = null
 ) {
@@ -54,13 +55,13 @@ fun PlaybackControls(
             onClick = onSwitchGroupClick,
             enabled = isSwitchGroupEnabled,
             modifier = Modifier
-                .size(48.dp)
+                .size(secondaryButtonSize)
                 .tvFocusRing(shape = CircleShape)
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_swap_horiz),
                 contentDescription = stringResource(R.string.accessibility_switch_group_button),
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(secondaryButtonSize * 0.42f)
             )
         }
     }
