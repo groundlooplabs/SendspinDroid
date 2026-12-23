@@ -193,6 +193,12 @@ class InboundConnections(
         open.forEach { it.client.leaveIfUnpaired() }
     }
 
+    /** The offered pairing methods changed: see [SendSpin.reconnectIfUnpaired]. */
+    fun reconnectIfUnpaired() {
+        val open = synchronized(lock) { connections.toList() }
+        open.forEach { it.client.reconnectIfUnpaired() }
+    }
+
     /**
      * Stop taking connections and end the ones there are. The caller has
      * already stopped playing from the held one.

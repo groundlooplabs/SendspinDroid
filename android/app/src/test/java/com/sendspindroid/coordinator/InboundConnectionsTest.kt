@@ -431,6 +431,31 @@ class InboundConnectionsTest : E2ETestBase() {
         assertFalse(a.transport.closed)
     }
 
+    // ---- changing the offered pairing methods ----
+
+    @Test
+    fun `new pairing methods restart an unpaired connection, so its next hello has them`() {
+        inbound.open()
+        val a = Server("a").connect(PskCategory.SENTINEL).activate("playback")
+
+        inbound.reconnectIfUnpaired()
+        scope.runCurrent()
+
+        assertTrue(a.toldGoodbye("restart"))
+        assertTrue(a.transport.closed)
+    }
+
+    @Test
+    fun `new pairing methods leave a paired connection playing`() {
+        inbound.open()
+        val a = Server("a").connect(PskCategory.LONG_TERM, key = 4).activate("playback")
+
+        inbound.reconnectIfUnpaired()
+        scope.runCurrent()
+
+        assertFalse(a.transport.closed)
+    }
+
     // ---- stopping ----
 
     @Test

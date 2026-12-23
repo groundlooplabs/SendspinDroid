@@ -91,8 +91,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     val dynamicPairingCodeEnabled: StateFlow<Boolean> = _dynamicPairingCodeEnabled.asStateFlow()
 
     fun setDynamicPairingCodeEnabled(enabled: Boolean) {
-        UserSettings.setDynamicPairingCodeEnabled(enabled)
-        _dynamicPairingCodeEnabled.value = enabled
+        if (PairedServers.setDynamicPairingCode(enabled)) _dynamicPairingCodeEnabled.value = enabled
     }
 
     private val _unpairedAccessEnabled = MutableStateFlow(UserSettings.getUnpairedAccessEnabled())

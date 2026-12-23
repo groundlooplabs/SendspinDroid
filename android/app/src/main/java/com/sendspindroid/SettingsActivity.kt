@@ -19,6 +19,8 @@ import com.sendspindroid.playback.PlaybackService
 import com.sendspindroid.ui.settings.SettingsScreen
 import com.sendspindroid.ui.settings.SettingsViewModel
 import com.sendspindroid.ui.theme.SendSpinTheme
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
@@ -45,6 +47,14 @@ class SettingsActivity : AppCompatActivity() {
         // a stub that does nothing. Read once, as nothing installs a share
         // target while Settings is open.
         val canShare = !isTvDevice() || hasShareTarget(packageManager)
+
+        // A pairing code shows on Now Playing, behind this screen. Only one
+        // that appears while Settings is open: the user may come here with a
+        // prompt already up.
+        lifecycleScope.launch {
+            PlaybackService.pairingPrompt.drop(1).first { it }
+            finish()
+        }
 
         setContent {
             SendSpinTheme {

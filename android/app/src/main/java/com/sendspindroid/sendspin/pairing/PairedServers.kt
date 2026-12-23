@@ -70,6 +70,25 @@ object PairedServers {
         return true
     }
 
+    private val _methodsChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /**
+     * Emits when the offered pairing methods changed, for whoever holds a
+     * connection that was told of the old ones.
+     */
+    val methodsChanged: SharedFlow<Unit> = _methodsChanged.asSharedFlow()
+
+    /**
+     * Whether servers may pair with a code this device shows.
+     *
+     * @return false if it could not be stored, and so did not change.
+     */
+    fun setDynamicPairingCode(enabled: Boolean): Boolean {
+        if (!UserSettings.setDynamicPairingCodeEnabled(enabled)) return false
+        _methodsChanged.tryEmit(Unit)
+        return true
+    }
+
     /** Read the trust store again. */
     fun refresh() {
         _servers.value = UserSettings.getOrCreateTrustStore().listRecords().map { record ->

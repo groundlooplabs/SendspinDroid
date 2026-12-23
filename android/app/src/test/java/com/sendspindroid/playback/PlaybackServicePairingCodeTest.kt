@@ -20,6 +20,8 @@ import io.mockk.unmockkAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -108,6 +110,21 @@ class PlaybackServicePairingCodeTest {
             PairingCodeFormat.QR_CODE,
             PairingCodeFormat.fromWire(extras.getString(PlaybackService.EXTRA_PAIRING_CODE_FORMAT)),
         )
+    }
+
+    @Test
+    fun `Settings is told while there is a code to show`() {
+        val service = connectedService()
+        val callback = callback(service)
+        assertFalse(PlaybackService.pairingPrompt.value)
+
+        callback.onDynamicPairingCodeEmitted("123456", PairingCodeFormat.DIGITS)
+        idle()
+        assertTrue(PlaybackService.pairingPrompt.value)
+
+        callback.onDynamicPairingCodeCleared()
+        idle()
+        assertFalse(PlaybackService.pairingPrompt.value)
     }
 
     private companion object {
