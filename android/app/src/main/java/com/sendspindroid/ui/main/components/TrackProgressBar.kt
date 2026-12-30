@@ -1,5 +1,7 @@
 package com.sendspindroid.ui.main.components
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalTextStyle
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,7 +54,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 /**
- * Track progress bar with elapsed / total timestamps beneath it.
+ * Track progress bar with the elapsed and total time beneath its ends.
  *
  * When [seekable], the bar is a slider: dragging previews the position and
  * releasing calls [onSeek] once. Left and Right on the focused slider step
@@ -63,6 +65,7 @@ import kotlinx.coroutines.isActive
  * 0 = paused) from the last server position update. Hidden when duration is
  * unknown (<=0).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrackProgressBar(
     positionMs: Long,
@@ -112,7 +115,9 @@ fun TrackProgressBar(
                     thumbColor = barColor,
                     activeTrackColor = barColor,
                     inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+                ),
+                thumb = { SlimSliderThumb(barColor) },
+                track = { SlimSliderTrack(it, barColor) }
             )
         } else {
             // No thumb when the server does not offer seek, so the bar never
@@ -124,23 +129,33 @@ fun TrackProgressBar(
                     .padding(vertical = 8.dp)
                     .semantics { contentDescription = barDescription },
                 color = barColor,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                gapSize = 0.dp,
+                drawStopIndicator = {}
             )
         }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "${formatTime(shownPositionMs)} / ${formatTime(durationMs)}",
-                style = MaterialTheme.typography.bodySmall,
+                text = formatTime(shownPositionMs),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = TABULAR),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = formatTime(durationMs),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = TABULAR),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
 }
+
+/** Digits of one width, so the time does not jitter as it counts. */
+private const val TABULAR = "tnum"
 
 /** How long a released scrub position is shown while the server has not answered. */
 private const val SEEK_HOLD_MS = 2000L
@@ -210,7 +225,9 @@ fun TvTrackProgressBar(
                 .clip(RoundedCornerShape(barCornerRadius))
                 .semantics { contentDescription = barDescription },
             color = trackColor,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            gapSize = 0.dp,
+            drawStopIndicator = {}
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -222,11 +239,13 @@ fun TvTrackProgressBar(
             Text(
                 text = formatTime(shownPositionMs),
                 fontSize = 16.sp,
+                style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 text = formatTime(durationMs),
                 fontSize = 16.sp,
+                style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

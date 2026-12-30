@@ -1,5 +1,7 @@
 package com.sendspindroid.ui.main.components
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -90,7 +92,7 @@ fun ServerListItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Card(
@@ -98,68 +100,52 @@ fun ServerListItem(
                 .weight(1f)
                 // Less than the usual focus scale: the card is wide, and the
                 // More options button sits beside it.
-                .tvFocusRing(focusScale = 1.05f)
+                .tvFocusRing(shape = CardShape, focusScale = 1.03f)
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick
                 ),
-            shape = RoundedCornerShape(12.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            shape = CardShape,
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = MaterialTheme.colorScheme.surfaceContainer
             )
         ) {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // Top row: Status indicator, Name, Default star, Connection icons
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Status indicator dot
-                    StatusIndicator(status = status)
+                ServerIcon(status = status)
 
-                    Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(16.dp))
 
-                    // Server name
-                    Text(
-                        text = server.name,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontSize = nameSize,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    // Default server star
-                    if (server.isDefaultServer) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_star),
-                            contentDescription = stringResource(R.string.accessibility_default_server),
-                            modifier = Modifier
-                                .padding(horizontal = 8.dp)
-                                .size(16.dp),
-                            tint = MaterialTheme.colorScheme.primary
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = server.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontSize = nameSize,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
+                        if (server.isDefaultServer) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_star),
+                                contentDescription = stringResource(R.string.accessibility_default_server),
+                                modifier = Modifier
+                                    .padding(start = 8.dp)
+                                    .size(16.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
 
-                    // Connection method icons
-                    ConnectionMethodIcons(server = server)
-                }
+                    Spacer(modifier = Modifier.size(2.dp))
 
-                Spacer(modifier = Modifier.size(4.dp))
-
-                // Bottom row: Subtitle and Quick Connect chip
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Subtitle (status text or last connected)
+                    // Status text or last connected
                     val subtitleText = when {
                         status == ServerItemStatus.CONNECTING -> stringResource(R.string.connecting)
                         status == ServerItemStatus.RECONNECTING && reconnectAttempt != null && reconnectMaxAttempts != null ->
@@ -168,33 +154,31 @@ fun ServerListItem(
                         server.isDiscovered -> server.local?.address ?: ""
                         else -> server.formattedLastConnected
                     }
-
                     Text(
                         text = subtitleText,
                         style = MaterialTheme.typography.bodyMedium,
                         fontSize = detailSize,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 24.dp) // Align with server name (after status dot)
+                        overflow = TextOverflow.Ellipsis
                     )
+                }
 
-                    // Quick Connect chip (for discovered servers). Not on a
-                    // TV: inside the card's focus target the D-pad cannot
-                    // reach it, and OK on the card connects already.
-                    if (!isTv && server.isDiscovered && onQuickConnectClick != null && status != ServerItemStatus.CONNECTING) {
-                        AssistChip(
-                            onClick = onQuickConnectClick,
-                            label = { Text(stringResource(R.string.quick_connect)) },
-                            colors = AssistChipDefaults.assistChipColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                labelColor = MaterialTheme.colorScheme.onSecondaryContainer
-                            ),
-                            border = null
-                        )
-                    }
+                // Quick Connect (for discovered servers). Not on a TV: inside
+                // the card's focus target the D-pad cannot reach it, and OK on
+                // the card connects already.
+                if (!isTv && server.isDiscovered && onQuickConnectClick != null && status != ServerItemStatus.CONNECTING) {
+                    Spacer(modifier = Modifier.width(12.dp))
+                    AssistChip(
+                        onClick = onQuickConnectClick,
+                        label = { Text(stringResource(R.string.quick_connect)) },
+                        shape = CircleShape,
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            labelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        border = null
+                    )
                 }
             }
         }
@@ -212,6 +196,37 @@ fun ServerListItem(
                 )
             }
         }
+    }
+}
+
+private val CardShape = RoundedCornerShape(20.dp)
+
+/** The server's icon, with a dot on its corner for the connection status. */
+@Composable
+private fun ServerIcon(status: ServerItemStatus) {
+    Box {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_speaker_group),
+                contentDescription = null,
+                modifier = Modifier.size(26.dp),
+                tint = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+        }
+        StatusIndicator(
+            status = status,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = 3.dp, y = 3.dp)
+                // Cut out of the icon by a ring in the card's colour
+                .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
+                .padding(3.dp)
+        )
     }
 }
 
@@ -237,32 +252,6 @@ private fun StatusIndicator(
         shape = CircleShape,
         color = color
     ) {}
-}
-
-/**
- * Connection method icons (WiFi).
- */
-@Composable
-private fun ConnectionMethodIcons(
-    server: UnifiedServer,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (server.local != null) {
-            Icon(
-                painter = painterResource(R.drawable.ic_wifi),
-                contentDescription = stringResource(R.string.accessibility_connection_local),
-                modifier = Modifier
-                    .padding(end = 4.dp)
-                    .size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
 }
 
 // ============================================================================

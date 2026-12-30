@@ -21,6 +21,7 @@ import com.sendspindroid.logging.CrashHandler
 import android.app.UiModeManager
 import android.view.KeyEvent
 import android.view.View
+import android.view.Gravity
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -28,6 +29,7 @@ import android.widget.FrameLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.annotation.AttrRes
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -39,6 +41,8 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.R as MaterialR
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
@@ -90,6 +94,7 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import com.sendspindroid.ui.AppShell
 import com.sendspindroid.ui.adaptive.FormFactor
 import com.sendspindroid.ui.adaptive.ProvideFormFactor
+import com.sendspindroid.ui.adaptive.TvOverscanVertical
 import com.sendspindroid.ui.adaptive.determineFormFactor
 import com.sendspindroid.ui.adaptive.isTvDevice
 import com.sendspindroid.ui.theme.SendSpinTheme
@@ -221,6 +226,37 @@ class MainActivity : AppCompatActivity() {
         GENERAL          // General errors
     }
 
+    private enum class SnackbarTone(@param:AttrRes val container: Int, @param:AttrRes val content: Int) {
+        INFO(MaterialR.attr.colorSurfaceContainerHighest, MaterialR.attr.colorOnSurface),
+        SUCCESS(MaterialR.attr.colorPrimaryContainer, MaterialR.attr.colorOnPrimaryContainer),
+        ERROR(MaterialR.attr.colorErrorContainer, MaterialR.attr.colorOnErrorContainer),
+    }
+
+    /**
+     * A Snackbar in the app's colors. On a TV it is as wide as its text and
+     * inside the overscan margin, rather than a bar across the whole screen
+     * and the menu.
+     */
+    private fun styledSnackbar(
+        message: CharSequence,
+        duration: Int,
+        tone: SnackbarTone = SnackbarTone.INFO
+    ): Snackbar = Snackbar.make(snackbarView, message, duration).apply {
+        val content = MaterialColors.getColor(view, tone.content)
+        // The tint, not the background, which is what has the round corners
+        setBackgroundTint(MaterialColors.getColor(view, tone.container))
+        setTextColor(content)
+        setActionTextColor(content)
+        if (isTvDevice) {
+            (view.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
+                params.width = ViewGroup.LayoutParams.WRAP_CONTENT
+                params.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                params.bottomMargin = (TvOverscanVertical.value * resources.displayMetrics.density).toInt()
+                view.layoutParams = params
+            }
+        }
+    }
+
     /**
      * Shows an error Snackbar with appropriate styling and optional retry action.
      *
@@ -240,15 +276,10 @@ class MainActivity : AppCompatActivity() {
         errorType: ErrorType = ErrorType.GENERAL,
         retryAction: (() -> Unit)? = null
     ) {
-        val snackbar = Snackbar.make(
-            snackbarView,
+        val snackbar = styledSnackbar(
             message,
-            if (errorType == ErrorType.VALIDATION) Snackbar.LENGTH_SHORT else Snackbar.LENGTH_LONG
-        )
-
-        // Set error background color
-        snackbar.view.setBackgroundColor(
-            ContextCompat.getColor(this, com.google.android.material.R.color.design_default_color_error)
+            if (errorType == ErrorType.VALIDATION) Snackbar.LENGTH_SHORT else Snackbar.LENGTH_LONG,
+            SnackbarTone.ERROR
         )
 
         // Add retry action if provided
@@ -256,9 +287,6 @@ class MainActivity : AppCompatActivity() {
             snackbar.setAction(getString(R.string.action_retry)) {
                 action()
             }
-            snackbar.setActionTextColor(
-                ContextCompat.getColor(this, android.R.color.white)
-            )
         }
 
         snackbar.show()
@@ -270,7 +298,7 @@ class MainActivity : AppCompatActivity() {
      */
     private fun maybeShowCrashReportPrompt() {
         CrashHandler.consumePending(this) ?: return
-        Snackbar.make(snackbarView, R.string.crash_report_prompt, Snackbar.LENGTH_INDEFINITE)
+        styledSnackbar(getString(R.string.crash_report_prompt), Snackbar.LENGTH_INDEFINITE)
             .setAction(R.string.crash_report_action) { shareDiagnostics() }
             .show()
     }
@@ -281,7 +309,7 @@ class MainActivity : AppCompatActivity() {
         if (intent != null) {
             startActivity(Intent.createChooser(intent, getString(R.string.debug_share_chooser_title)))
         } else {
-            Snackbar.make(snackbarView, R.string.debug_log_export_failed, Snackbar.LENGTH_LONG).show()
+            styledSnackbar(getString(R.string.debug_log_export_failed), Snackbar.LENGTH_LONG, SnackbarTone.ERROR).show()
         }
     }
 
@@ -291,18 +319,7 @@ class MainActivity : AppCompatActivity() {
      * @param message The success message to display
      */
     fun showSuccessSnackbar(message: String) {
-        val snackbar = Snackbar.make(
-            snackbarView,
-            message,
-            Snackbar.LENGTH_SHORT
-        )
-
-        // Set success background color (using primary color)
-        snackbar.view.setBackgroundColor(
-            ContextCompat.getColor(this, com.google.android.material.R.color.design_default_color_primary_dark)
-        )
-
-        snackbar.show()
+        styledSnackbar(message, Snackbar.LENGTH_SHORT, SnackbarTone.SUCCESS).show()
     }
 
     /**
@@ -311,11 +328,7 @@ class MainActivity : AppCompatActivity() {
      * @param message The info message to display
      */
     private fun showInfoSnackbar(message: String) {
-        Snackbar.make(
-            snackbarView,
-            message,
-            Snackbar.LENGTH_SHORT
-        ).show()
+        styledSnackbar(message, Snackbar.LENGTH_SHORT).show()
     }
 
     /**
@@ -340,17 +353,7 @@ class MainActivity : AppCompatActivity() {
         val message = "Reconnecting (attempt $attempt)..."
 
         try {
-            reconnectingSnackbar = Snackbar.make(
-                snackbarView,
-                message,
-                Snackbar.LENGTH_INDEFINITE
-            ).apply {
-                // Use warning/info color instead of error
-                view.setBackgroundColor(
-                    ContextCompat.getColor(this@MainActivity, com.google.android.material.R.color.design_default_color_primary)
-                )
-                show()
-            }
+            reconnectingSnackbar = styledSnackbar(message, Snackbar.LENGTH_INDEFINITE).apply { show() }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to show reconnecting indicator", e)
         }
@@ -672,7 +675,8 @@ class MainActivity : AppCompatActivity() {
                         onLeaveApp = { moveTaskToBack(true) },
                         // Album colors off: a connection made while it was on
                         // still receives the palette until it ends, unshown
-                        serverColors = serverColors.takeIf { serverColorsEnabled.value }
+                        serverColors = serverColors.takeIf { serverColorsEnabled.value },
+                        showBackdrop = serverColorsEnabled.value
                     )
                 }
             }
@@ -700,7 +704,7 @@ class MainActivity : AppCompatActivity() {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 PairedServers.lastOutcome.drop(1).filterNotNull().collect { outcome ->
                     // The explanations run to a few sentences on a phone.
-                    Snackbar.make(snackbarView, outcome.message(resources), Snackbar.LENGTH_LONG)
+                    styledSnackbar(outcome.message(resources), Snackbar.LENGTH_LONG)
                         .setTextMaxLines(5)
                         .show()
                 }

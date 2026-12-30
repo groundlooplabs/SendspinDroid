@@ -1,5 +1,13 @@
 package com.sendspindroid.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalRippleConfiguration
+import com.sendspindroid.ui.tv.tvControlsAlpha
+import com.sendspindroid.ui.tv.TvIdleState
+import com.sendspindroid.ui.tv.TvIdleFrame
+import com.sendspindroid.ui.theme.withServerColors
+import com.sendspindroid.ui.theme.ArtworkBackdrop
+import androidx.compose.material3.ColorScheme
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -90,6 +98,7 @@ import com.sendspindroid.ui.theme.fadingBackground
  * @param onLeaveApp TV: Back pressed in the side menu, to leave the app
  * @param serverColors The server's palette for the current audio, which colors
  *   Now Playing and its frame while connected; null for the Material colors
+ * @param showBackdrop Whether the cover, blurred, is behind Now Playing
  */
 @Composable
 fun AppShell(
@@ -113,6 +122,7 @@ fun AppShell(
     canEditServer: Boolean = true,
     onLeaveApp: () -> Unit = {},
     serverColors: ColorState? = null,
+    showBackdrop: Boolean = true,
 ) {
     val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
 
@@ -143,6 +153,7 @@ fun AppShell(
             onExitAppClick = onExitAppClick,
             onLeaveApp = onLeaveApp,
             serverColors = serverColors,
+            showBackdrop = showBackdrop,
             modifier = modifier
         )
         return
@@ -177,6 +188,7 @@ fun AppShell(
                 onEditServerClick = onEditServerClick,
                 onExitAppClick = onExitAppClick,
                 serverColors = serverColors,
+                showBackdrop = showBackdrop,
                 modifier = modifier
             )
         }
@@ -218,7 +230,7 @@ private fun ServerListShell(
             },
             expandedHeight = AdaptiveDefaults.topBarHeight(formFactor),
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+                containerColor = Color.Transparent
             )
         )
 
@@ -255,6 +267,7 @@ private fun ConnectedShell(
     onEditServerClick: () -> Unit,
     onExitAppClick: () -> Unit,
     serverColors: ColorState?,
+    showBackdrop: Boolean,
     modifier: Modifier = Modifier
 ) {
     val formFactor = LocalFormFactor.current
@@ -364,7 +377,7 @@ private fun ConnectedShell(
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+                containerColor = Color.Transparent
             )
         )
     }
@@ -388,13 +401,69 @@ private fun ConnectedShell(
         )
     }
 
-    ServerColorTheme(serverColors) {
-        Scaffold(
-            modifier = modifier,
-            topBar = topBar,
-            content = contentArea
-        )
+    // The screen's background, edge to edge and behind the top bar
+    val backdropColors = targetColors(serverColors)
+    NowPlayingTheme(viewModel, serverColors, showBackdrop) {
+        Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            if (showBackdrop) NowPlayingBackdrop(viewModel, backdropColors)
+            Scaffold(
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+                topBar = topBar,
+                content = contentArea
+            )
+        }
     }
+}
+
+/**
+ * [material] for what is drawn on the blurred cover: the containers that carry
+ * controls are the cover itself, shaded, in place of a color that has nothing
+ * to do with it. The shade is away from the text on them, which only raises
+ * its contrast. A server's palette brings containers of its own.
+ */
+private fun onBackdrop(material: ColorScheme, dark: Boolean): ColorScheme = material.copy(
+    secondaryContainer = if (dark) Color.Black.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.5f),
+    onSecondaryContainer = material.onBackground,
+    // Inactive slider tracks and the empty album art: decoration, no text
+    surfaceVariant = material.onBackground.copy(alpha = 0.2f),
+)
+
+/**
+ * [content] in the server's palette, over the blurred cover when there is one
+ * to show.
+ */
+@Composable
+private fun NowPlayingTheme(
+    viewModel: MainActivityViewModel,
+    serverColors: ColorState?,
+    showBackdrop: Boolean,
+    blend: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    val artwork by viewModel.artworkSource.collectAsStateWithLifecycle()
+    val material = MaterialTheme.colorScheme
+    val dark = LocalIsDarkTheme.current
+    val base = remember(material, dark, showBackdrop && artwork != null) {
+        if (showBackdrop && artwork != null) onBackdrop(material, dark) else material
+    }
+    MaterialTheme(colorScheme = base) { ServerColorTheme(serverColors, blend, content) }
+}
+
+/** The colors [ServerColorTheme] ends up at here, without its blend. */
+@Composable
+private fun targetColors(serverColors: ColorState?): ColorScheme {
+    val material = MaterialTheme.colorScheme
+    val dark = LocalIsDarkTheme.current
+    return remember(material, serverColors, dark) {
+        serverColors?.let { material.withServerColors(it, dark) } ?: material
+    }
+}
+
+@Composable
+private fun NowPlayingBackdrop(viewModel: MainActivityViewModel, colors: ColorScheme) {
+    val artwork by viewModel.artworkSource.collectAsStateWithLifecycle()
+    ArtworkBackdrop(artwork, colors, LocalIsDarkTheme.current, Modifier.fillMaxSize())
 }
 
 /**
@@ -411,6 +480,7 @@ private fun ConnectedShell(
  *
  * @param onEditServerClick Null when the connection is not to a saved server.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TvAppShell(
     viewModel: MainActivityViewModel,
@@ -424,6 +494,7 @@ private fun TvAppShell(
     onExitAppClick: () -> Unit,
     onLeaveApp: () -> Unit,
     serverColors: ColorState?,
+    showBackdrop: Boolean,
     modifier: Modifier = Modifier
 ) {
     val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
@@ -451,8 +522,11 @@ private fun TvAppShell(
     }
 
     val material = MaterialTheme.colorScheme
+    val backdropColors = targetColors(serverColors)
+    val idle = remember { TvIdleState() }
+    val railAlpha = tvControlsAlpha(idle)
     // Not blended out of when leaving: the server list keeps the Material colors
-    ServerColorTheme(serverColors.takeIf { connected }, blend = connected) {
+    NowPlayingTheme(viewModel, serverColors.takeIf { connected }, showBackdrop && connected, blend = connected) {
         // Only the server's palette fades. The server list is not blended to,
         // so its background is even from its first frame.
         val fade by animateFloatAsState(
@@ -469,15 +543,23 @@ private fun TvAppShell(
             color = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground
         ) {
-            TvShell(
-                home = home,
-                entries = entries,
-                footerEntries = listOf(settings, exit),
-                onLeave = onLeaveApp,
-                header = { open -> TvMenuHeader(connectionState, open) },
-                menuColorScheme = material
-            ) {
-                if (connected) nowPlaying() else serverListContent()
+            if (connected && showBackdrop) NowPlayingBackdrop(viewModel, backdropColors)
+            TvIdleFrame(idle) {
+                TvShell(
+                    home = home,
+                    entries = entries,
+                    footerEntries = listOf(settings, exit),
+                    onLeave = onLeaveApp,
+                    header = { open -> TvMenuHeader(connectionState, open) },
+                    menuColorScheme = material,
+                    railAlpha = { railAlpha.value }
+                ) {
+                    // Focus shows as a ring. The ripple's focus tint is drawn
+                    // over the control, and muddies its color.
+                    CompositionLocalProvider(LocalRippleConfiguration provides null) {
+                        if (connected) nowPlaying() else serverListContent()
+                    }
+                }
             }
         }
     }

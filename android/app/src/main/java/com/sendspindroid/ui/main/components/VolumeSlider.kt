@@ -1,5 +1,6 @@
 package com.sendspindroid.ui.main.components
 
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +41,7 @@ import com.sendspindroid.ui.theme.SendSpinTheme
  * the muted speaker, the label says so and the slider's track is greyed; the
  * slider still sets the volume, which mute leaves alone.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VolumeSlider(
     volume: Float,
@@ -120,7 +122,9 @@ fun VolumeSlider(
                     thumbColor = thumbColor,
                     activeTrackColor = activeTrackColor,
                     inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+                ),
+                thumb = { SlimSliderThumb(thumbColor) },
+                track = { SlimSliderTrack(it, activeTrackColor) }
             )
 
             Spacer(modifier = Modifier.width(12.dp))

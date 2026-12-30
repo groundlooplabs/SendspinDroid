@@ -1,5 +1,9 @@
 package com.sendspindroid.ui.main.components
 
+import com.sendspindroid.ui.adaptive.TvOverscanVertical
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.Button
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -33,8 +37,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -86,8 +88,11 @@ fun ServerListEmptyState(
     mode: ConnectionModeState,
     modifier: Modifier = Modifier
 ) {
-    val contentPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp)
     val isTv = LocalFormFactor.current == FormFactor.TV
+    val contentPadding = PaddingValues(
+        horizontal = 16.dp,
+        vertical = if (isTv) TvOverscanVertical + 16.dp else 24.dp
+    )
 
     // On a TV, Add Your First Server takes focus when the screen appears.
     // Once: the hero is a lazy item, composed again when it scrolls back
@@ -157,6 +162,7 @@ fun ServerListEmptyState(
         modifier = modifier.fillMaxSize(),
         state = listState,
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = if (isTv) Arrangement.Center else Arrangement.Top,
         contentPadding = contentPadding
     ) {
         // Hero card
@@ -277,9 +283,10 @@ private fun HeroCard(
         }
     }
 
-    ElevatedCard(
+    Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
     ) {
         if (LocalFormFactor.current == FormFactor.TV) {
             Row(
@@ -349,15 +356,15 @@ private fun HeroWelcome() {
         modifier = Modifier
             .size(120.dp)
             .background(
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                shape = CircleShape
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = RoundedCornerShape(36.dp)
             )
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_speaker_group),
             contentDescription = null,
             modifier = Modifier.size(64.dp),
-            tint = MaterialTheme.colorScheme.primary
+            tint = MaterialTheme.colorScheme.onPrimaryContainer
         )
     }
 
@@ -398,10 +405,10 @@ private fun HeroActions(
     addFocusRequester: FocusRequester
 ) {
     val formFactor = LocalFormFactor.current
-    val buttonShape = RoundedCornerShape(16.dp)
+    val buttonShape = CircleShape
 
     // Primary CTA - Add Server
-    FilledTonalButton(
+    Button(
         onClick = onAddServerClick,
         modifier = Modifier
             .fillMaxWidth()
@@ -464,6 +471,12 @@ private fun DiscoveryStatusChip(
     } else {
         TextUnit.Unspecified
     }
+    // A status and not a button, so never enabled, but not to be read as dimmed
+    val statusColors = AssistChipDefaults.assistChipColors(
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        disabledLeadingIconContentColor = MaterialTheme.colorScheme.primary
+    )
     when {
         isScanning && discoveredCount == 0 -> {
             // Still scanning, nothing found yet — pulsing alpha animation
@@ -496,6 +509,9 @@ private fun DiscoveryStatusChip(
                     )
                 },
                 modifier = modifier,
+                colors = statusColors,
+                border = null,
+                shape = CircleShape,
                 enabled = false
             )
         }
@@ -518,12 +534,10 @@ private fun DiscoveryStatusChip(
                         tint = MaterialTheme.colorScheme.primary
                     )
                 },
-                colors = AssistChipDefaults.assistChipColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                    labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    leadingIconContentColor = MaterialTheme.colorScheme.primary
-                ),
                 modifier = modifier,
+                colors = statusColors,
+                border = null,
+                shape = CircleShape,
                 enabled = false
             )
         }
@@ -548,6 +562,9 @@ private fun DiscoveryStatusChip(
                     )
                 },
                 modifier = modifier,
+                colors = statusColors,
+                border = null,
+                shape = CircleShape,
                 enabled = false
             )
         }

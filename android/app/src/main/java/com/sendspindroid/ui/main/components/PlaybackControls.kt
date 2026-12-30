@@ -1,5 +1,8 @@
 package com.sendspindroid.ui.main.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -76,7 +79,7 @@ fun PlaybackControls(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Derived icon sizes
-            val playIconSize = playButtonSize * 0.67f
+            val playIconSize = playButtonSize * 0.55f
             val controlIconSize = controlButtonSize * 0.5f
 
             // Previous Button
@@ -96,13 +99,17 @@ fun PlaybackControls(
 
             Spacer(modifier = Modifier.width(buttonGap))
 
-            // Play/Pause Button (larger, filled)
+            // Play/Pause Button (larger, filled): round, and squarer while
+            // playing
+            val corner by animateIntAsState(if (isPlaying) 32 else 50, label = "playShape")
+            val playShape = RoundedCornerShape(percent = corner)
             FilledIconButton(
                 onClick = onPlayPauseClick,
                 enabled = isEnabled,
                 modifier = Modifier
                     .size(playButtonSize)
-                    .tvFocusRing(focusRequester = playFocusRequester, shape = CircleShape),
+                    .tvFocusRing(focusRequester = playFocusRequester, shape = playShape),
+                shape = playShape,
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary

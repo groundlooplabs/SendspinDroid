@@ -64,13 +64,13 @@ class TrackProgressBarTest {
             }
         }
         composeTestRule.mainClock.advanceTimeBy(300)
-        composeTestRule.onNodeWithText("1:30 / 3:00").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1:30").assertIsDisplayed()
 
         // The next track reports position 0 as well, received now.
         positionUpdatedAt = SystemClock.elapsedRealtime()
         composeTestRule.mainClock.advanceTimeBy(300)
 
-        composeTestRule.onNodeWithText("0:00 / 3:00").assertIsDisplayed()
+        composeTestRule.onNodeWithText("0:00").assertIsDisplayed()
     }
 
     @Test
@@ -91,7 +91,7 @@ class TrackProgressBarTest {
         }
         composeTestRule.mainClock.advanceTimeBy(300)
 
-        composeTestRule.onNodeWithText("1:30 / 3:00").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1:30").assertIsDisplayed()
     }
 
     private val seeks = mutableListOf<Long>()
@@ -163,13 +163,13 @@ class TrackProgressBarTest {
             up()
         }
         composeTestRule.mainClock.advanceTimeBy(300)
-        composeTestRule.onNodeWithText("${formatTime(seeks.single())} / 3:00").assertIsDisplayed()
+        composeTestRule.onNodeWithText(formatTime(seeks.single())).assertIsDisplayed()
 
         serverPositionMs = 120_000
         serverPositionUpdatedAt = 2L
         composeTestRule.mainClock.advanceTimeBy(300)
 
-        composeTestRule.onNodeWithText("2:00 / 3:00").assertIsDisplayed()
+        composeTestRule.onNodeWithText("2:00").assertIsDisplayed()
     }
 
     @Test
@@ -184,7 +184,7 @@ class TrackProgressBarTest {
         }
         composeTestRule.mainClock.advanceTimeBy(2_500)
 
-        composeTestRule.onNodeWithText("0:00 / 3:00").assertIsDisplayed()
+        composeTestRule.onNodeWithText("0:00").assertIsDisplayed()
     }
 
     @Test
@@ -213,12 +213,12 @@ class TrackProgressBarTest {
         bar().requestFocus()
         bar().performKeyInput { pressKey(Key.DirectionDown) }
         composeTestRule.onNodeWithText("Below").assertIsFocused()
-        composeTestRule.onNodeWithText("1:30 / 3:00").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1:30").assertIsDisplayed()
 
         bar().requestFocus()
         bar().performKeyInput { pressKey(Key.DirectionUp) }
         composeTestRule.onNodeWithText("Above").assertIsFocused()
-        composeTestRule.onNodeWithText("1:30 / 3:00").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1:30").assertIsDisplayed()
 
         assertTrue(seeks.isEmpty())
     }
@@ -238,7 +238,7 @@ class TrackProgressBarTest {
         }
         // Each seek restarts the stream for the group: none while stepping.
         assertTrue(seeks.isEmpty())
-        composeTestRule.onNodeWithText("1:50 / 3:00").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1:50").assertIsDisplayed()
 
         composeTestRule.mainClock.advanceTimeBy(600)
         assertEquals(listOf(110_000L), seeks)

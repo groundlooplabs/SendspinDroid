@@ -141,8 +141,7 @@ fun StatsContent(
     ) {
         Text(
             text = stringResource(R.string.stats_title),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(bottom = 12.dp)
         )
@@ -457,7 +456,10 @@ private fun handoffLineColor(line: String): Color = when {
 
 @Composable
 private fun SectionDivider() {
-    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+    HorizontalDivider(
+        modifier = Modifier.padding(vertical = 16.dp),
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
 }
 
 /** A line under a section saying what its numbers mean. */

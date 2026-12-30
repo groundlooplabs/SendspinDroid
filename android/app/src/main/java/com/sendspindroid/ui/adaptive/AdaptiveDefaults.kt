@@ -62,7 +62,7 @@ object AdaptiveDefaults {
         FormFactor.PHONE -> 24.sp
         FormFactor.TABLET_7 -> 28.sp
         FormFactor.TABLET_10 -> 32.sp
-        FormFactor.TV -> 36.sp
+        FormFactor.TV -> 38.sp
         FormFactor.HEADUNIT -> 32.sp
     }
 
@@ -73,6 +73,12 @@ object AdaptiveDefaults {
         FormFactor.TABLET_10 -> 16.sp
         FormFactor.TV -> 20.sp  // 10-foot UI minimum
         FormFactor.HEADUNIT -> 18.sp
+    }
+
+    /** Text under the main lines of Now Playing: the album, the album artist */
+    fun detailTextSize(formFactor: FormFactor): TextUnit = when (formFactor) {
+        FormFactor.TV -> 18.sp
+        else -> bodyTextSize(formFactor)
     }
 
     /** Caption/label text size */
@@ -111,7 +117,7 @@ object AdaptiveDefaults {
         FormFactor.PHONE -> 280.dp
         FormFactor.TABLET_7 -> 320.dp
         FormFactor.TABLET_10 -> 400.dp
-        FormFactor.TV -> 340.dp
+        FormFactor.TV -> 372.dp
         FormFactor.HEADUNIT -> 400.dp
     }
 
@@ -179,13 +185,13 @@ object AdaptiveDefaults {
 
     /** Track progress bar thickness. TV uses a thicker bar for 10-foot visibility. */
     fun progressBarHeight(formFactor: FormFactor): Dp = when (formFactor) {
-        FormFactor.TV -> 8.dp
+        FormFactor.TV -> 6.dp
         else -> 4.dp
     }
 
     /** Track progress bar corner radius, matching half of the bar height. */
     fun progressBarCornerRadius(formFactor: FormFactor): Dp = when (formFactor) {
-        FormFactor.TV -> 4.dp
+        FormFactor.TV -> 3.dp
         else -> 2.dp
     }
 
@@ -201,6 +207,6 @@ object AdaptiveDefaults {
         FormFactor.HEADUNIT -> null
         FormFactor.TABLET_7 -> 600.dp
         FormFactor.TABLET_10 -> 600.dp
-        FormFactor.TV -> 600.dp
+        FormFactor.TV -> 720.dp
     }
 }

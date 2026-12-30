@@ -1,5 +1,7 @@
 package com.sendspindroid.ui.settings
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -52,7 +54,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -439,7 +440,13 @@ fun SettingsScreen(
             ) {
                 SettingsSection.entries.forEach {
                     PreferenceCategory(title = stringResource(it.title))
-                    section(it)
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow
+                    ) {
+                        Column(modifier = Modifier.padding(vertical = 4.dp)) { section(it) }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(32.dp))
@@ -559,7 +566,8 @@ private fun PairingTokenPreference(
             token = token,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .then(if (isTv) Modifier.tvFocusable(shape = RectangleShape) else Modifier),
+                .then(if (isTv) Modifier.tvFocusable(shape = QrShape) else Modifier)
+                .clip(QrShape),
             size = if (isTv) 300.dp else 220.dp
         )
         Spacer(modifier = Modifier.height(4.dp))
@@ -626,6 +634,9 @@ internal fun SelectionContainerOffTv(content: @Composable () -> Unit) {
     }
 }
 
+/** Well within the QR code's quiet zone, so it scans as before. */
+private val QrShape = RoundedCornerShape(12.dp)
+
 @Composable
 private fun PreferenceCategory(
     title: String,
@@ -637,7 +648,7 @@ private fun PreferenceCategory(
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(start = 16.dp, top = 24.dp, end = 16.dp, bottom = 8.dp)
+            modifier = Modifier.padding(start = 32.dp, top = 24.dp, end = 32.dp, bottom = 8.dp)
         )
     }
 }

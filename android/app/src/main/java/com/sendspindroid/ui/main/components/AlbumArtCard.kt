@@ -1,5 +1,6 @@
 package com.sendspindroid.ui.main.components
 
+import com.sendspindroid.ui.theme.model
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +52,8 @@ import com.sendspindroid.ui.main.ArtworkSource
 import com.sendspindroid.ui.theme.SendSpinTheme
 import kotlinx.coroutines.launch
 
+private val ArtShape = RoundedCornerShape(24.dp)
+
 /**
  * Album art card with optional buffering overlay.
  * Displays artwork from various sources (byte array, URI, or URL).
@@ -87,7 +90,7 @@ fun AlbumArtCard(
                 }
                 ok
             }
-            .tvFocusable(shape = RoundedCornerShape(16.dp))
+            .tvFocusable(shape = ArtShape)
     } else {
         Modifier
     }
@@ -98,8 +101,8 @@ fun AlbumArtCard(
             .aspectRatio(1f)
             .then(keepFocus)
             .then(turnOnTv),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+        shape = ArtShape,
+        elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -107,65 +110,30 @@ fun AlbumArtCard(
         ) {
             // Album Art Image
             val context = LocalContext.current
-            val imageRequest = when (artworkSource) {
-                is ArtworkSource.ByteArray -> {
-                    ImageRequest.Builder(context)
-                        .data(artworkSource.data)
-                        .crossfade(true)
-                        .build()
-                }
-                is ArtworkSource.Uri -> {
-                    ImageRequest.Builder(context)
-                        .data(artworkSource.uri)
-                        .crossfade(true)
-                        .build()
-                }
-                is ArtworkSource.Url -> {
-                    ImageRequest.Builder(context)
-                        .data(artworkSource.url)
-                        .crossfade(true)
-                        .build()
-                }
-                null -> null
+            val imageRequest = artworkSource?.let {
+                ImageRequest.Builder(context).data(it.model).crossfade(true).build()
             }
 
             val albumArt: @Composable () -> Unit = {
-                if (isTv) {
-                    // The light grey placeholder glares in the dark room a TV
-                    // is watched in: the theme's muted colours instead, which
-                    // the art covers once it loads.
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_music_note),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.fillMaxSize(0.4f)
-                        )
-                        AsyncImage(
-                            model = imageRequest,
-                            contentDescription = contentDescription,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(16.dp)),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
-                } else {
+                // The theme's muted colours, which the art covers once it
+                // loads
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_music_note),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxSize(0.4f)
+                    )
                     AsyncImage(
                         model = imageRequest,
                         contentDescription = contentDescription,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(16.dp)),
-                        contentScale = ContentScale.Crop,
-                        placeholder = painterResource(R.drawable.placeholder_album_simple),
-                        error = painterResource(R.drawable.placeholder_album_simple),
-                        fallback = painterResource(R.drawable.placeholder_album_simple)
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
                     )
                 }
             }
@@ -183,7 +151,7 @@ fun AlbumArtCard(
                             contentDescription = stringResource(R.string.artist_photo),
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clip(RoundedCornerShape(16.dp)),
+                                .clip(ArtShape),
                             contentScale = ContentScale.Crop,
                         )
                     }

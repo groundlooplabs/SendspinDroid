@@ -315,7 +315,7 @@ private fun WizardBottomBar(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        tonalElevation = 3.dp
+        color = MaterialTheme.colorScheme.background
     ) {
         Row(
             modifier = Modifier

@@ -17,6 +17,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.sendspindroid.ui.adaptive.isTvDevice
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
+import androidx.compose.ui.unit.dp
 
 /**
  * CompositionLocal tracking whether the current theme is dark.
@@ -53,7 +57,14 @@ private val LightColorScheme = lightColorScheme(
     inverseOnSurface = md_theme_light_inverseOnSurface,
     inversePrimary = md_theme_light_inversePrimary,
     surfaceTint = md_theme_light_surfaceTint,
-    scrim = md_theme_light_scrim
+    scrim = md_theme_light_scrim,
+    surfaceContainerLowest = md_theme_light_surfaceContainerLowest,
+    surfaceContainerLow = md_theme_light_surfaceContainerLow,
+    surfaceContainer = md_theme_light_surfaceContainer,
+    surfaceContainerHigh = md_theme_light_surfaceContainerHigh,
+    surfaceContainerHighest = md_theme_light_surfaceContainerHighest,
+    surfaceDim = md_theme_light_surfaceContainerHighest,
+    surfaceBright = md_theme_light_surface
 )
 
 private val DarkColorScheme = darkColorScheme(
@@ -85,7 +96,23 @@ private val DarkColorScheme = darkColorScheme(
     inverseOnSurface = md_theme_dark_inverseOnSurface,
     inversePrimary = md_theme_dark_inversePrimary,
     surfaceTint = md_theme_dark_surfaceTint,
-    scrim = md_theme_dark_scrim
+    scrim = md_theme_dark_scrim,
+    surfaceContainerLowest = md_theme_dark_surfaceContainerLowest,
+    surfaceContainerLow = md_theme_dark_surfaceContainerLow,
+    surfaceContainer = md_theme_dark_surfaceContainer,
+    surfaceContainerHigh = md_theme_dark_surfaceContainerHigh,
+    surfaceContainerHighest = md_theme_dark_surfaceContainerHighest,
+    surfaceDim = md_theme_dark_surface,
+    surfaceBright = md_theme_dark_surfaceContainerHighest
+)
+
+/** Rounder than Material's own, for cards, sheets, menus and dialogs alike. */
+private val SendSpinShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp),
 )
 
 /**
@@ -96,13 +123,14 @@ private val DarkColorScheme = darkColorScheme(
  *
  * @param darkTheme Whether to use dark theme. Defaults to system setting.
  * @param dynamicColor Whether to use Material You dynamic colors on Android 12+.
- *                     Defaults to true for better system integration.
+ *                     On by default, except on a TV: it has no wallpaper to
+ *                     take them from, and would get Android's stock palette.
  * @param content The composable content to render with this theme.
  */
 @Composable
 fun SendSpinTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = !LocalContext.current.isTvDevice(),
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
@@ -128,6 +156,7 @@ fun SendSpinTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
+            shapes = SendSpinShapes,
             content = content
         )
     }

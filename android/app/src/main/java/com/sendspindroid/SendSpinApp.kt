@@ -41,8 +41,9 @@ class SendSpinApp : Application(), ImageLoaderFactory {
         // handoff episodes from a previous run over an unmetered connection.
         Telemetry.init(this)
         // On Android 12+, applies wallpaper-derived colors to all activities.
-        // On older devices, falls back to the static theme colors.
-        DynamicColors.applyToActivitiesIfAvailable(this)
+        // On older devices, and on a TV, which has no wallpaper to take them
+        // from, the static theme colors stay (as in SendSpinTheme).
+        if (!isTvDevice()) DynamicColors.applyToActivitiesIfAvailable(this)
         // Apply the saved light/dark choice before the first Activity inflates.
         UserSettings.initialize(this)
         AppCompatDelegate.setDefaultNightMode(UserSettings.themeMode.nightMode(isTvDevice()))

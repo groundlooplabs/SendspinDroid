@@ -1,5 +1,10 @@
 package com.sendspindroid.ui.settings
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Icon
+import androidx.annotation.DrawableRes
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -51,14 +56,14 @@ import com.sendspindroid.ui.adaptive.TvInitialFocus
 import com.sendspindroid.ui.adaptive.overscanSafe
 
 /** The categories of the settings, in the order they are shown. */
-internal enum class SettingsSection(@StringRes val title: Int) {
-    PLAYER(R.string.pref_category_player),
-    PAIRING(R.string.pairing_category),
-    DISPLAY(R.string.pref_category_display),
-    AUDIO(R.string.pref_category_audio),
-    PERFORMANCE(R.string.pref_category_performance),
-    DEBUG(R.string.pref_category_debug),
-    ABOUT(R.string.pref_category_about),
+internal enum class SettingsSection(@StringRes val title: Int, @DrawableRes val icon: Int) {
+    PLAYER(R.string.pref_category_player, R.drawable.ic_speaker_group),
+    PAIRING(R.string.pairing_category, R.drawable.ic_lock),
+    DISPLAY(R.string.pref_category_display, R.drawable.ic_display),
+    AUDIO(R.string.pref_category_audio, R.drawable.ic_equalizer),
+    PERFORMANCE(R.string.pref_category_performance, R.drawable.ic_bolt),
+    DEBUG(R.string.pref_category_debug, R.drawable.ic_code),
+    ABOUT(R.string.pref_category_about, R.drawable.ic_info),
 }
 
 /**
@@ -134,10 +139,13 @@ internal fun TvSettingsPanes(
                         modifier = Modifier
                             .weight(0.68f)
                             .fillMaxHeight()
+                            .clip(MaterialTheme.shapes.large)
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
                             .onFocusChanged { paneHasFocus = it.hasFocus }
                             .focusRequester(pane)
                             .focusGroup()
                             .verticalScroll(rememberScrollState())
+                            .padding(12.dp)
                     ) {
                         content(selected)
                     }
@@ -158,16 +166,14 @@ private fun SectionEntry(
 ) {
     var focused by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
-    Text(
-        text = stringResource(section.title),
-        style = MaterialTheme.typography.titleMedium,
-        color = when {
-            focused -> colors.onPrimary
-            selected -> colors.onSecondaryContainer
-            else -> colors.onSurfaceVariant
-        },
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+    val contentColor = when {
+        focused -> colors.onPrimary
+        selected -> colors.onSecondaryContainer
+        else -> colors.onSurfaceVariant
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = modifier
             .fillMaxWidth()
             .onFocusChanged {
@@ -190,8 +196,22 @@ private fun SectionEntry(
                     onOpen()
                 }
             )
-            .padding(horizontal = 16.dp, vertical = 14.dp)
-    )
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Icon(
+            painter = painterResource(section.icon),
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(24.dp)
+        )
+        Text(
+            text = stringResource(section.title),
+            style = MaterialTheme.typography.titleMedium,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }
 
 /**
@@ -208,4 +228,4 @@ internal fun Modifier.tvRowHighlight(): Modifier = composed {
         .background(if (focused) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
 }
 
-private val RowShape = RoundedCornerShape(12.dp)
+private val RowShape = RoundedCornerShape(16.dp)

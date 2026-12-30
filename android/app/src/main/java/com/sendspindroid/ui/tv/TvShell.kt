@@ -29,6 +29,8 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -101,6 +103,7 @@ class TvMenuEntry(
  * @param onLeave Back pressed in the open menu.
  * @param menuColorScheme The colors of the open menu, a panel over the
  *   screen. The collapsed menu is on the screen's background, in its colors.
+ * @param railAlpha Read as the collapsed menu is drawn, to fade it out.
  */
 @Composable
 fun TvShell(
@@ -111,6 +114,7 @@ fun TvShell(
     modifier: Modifier = Modifier,
     header: @Composable ColumnScope.(open: Boolean) -> Unit = {},
     menuColorScheme: ColorScheme = M3Theme.colorScheme,
+    railAlpha: () -> Float = { 1f },
     content: @Composable () -> Unit,
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -159,7 +163,8 @@ fun TvShell(
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .background(if (open) menuColorScheme.surfaceContainer else Color.Transparent)
+                        .graphicsLayer { alpha = if (open) 1f else railAlpha() }
+                        .background(if (open) menuColorScheme.surfaceContainer else Color.Transparent, PanelShape)
                         .padding(horizontal = RailPadding, vertical = TvOverscanVertical)
                         // Focus in the collapsed menu: the first key opens it
                         .onPreviewKeyEvent { event ->
@@ -214,6 +219,8 @@ private val MenuKeys = setOf(
 )
 
 private val RailPadding = 12.dp
+
+private val PanelShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
 
 /** The collapsed menu: its entries' icons, with [RailPadding] either side. */
 private val RailWidth = NavigationDrawerItemDefaults.CollapsedDrawerItemWidth + RailPadding * 2

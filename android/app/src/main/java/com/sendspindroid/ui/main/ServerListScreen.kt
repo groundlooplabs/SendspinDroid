@@ -1,5 +1,6 @@
 package com.sendspindroid.ui.main
 
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -40,7 +41,8 @@ import com.sendspindroid.R
 import com.sendspindroid.ui.adaptive.AdaptiveDefaults
 import com.sendspindroid.ui.adaptive.FormFactor
 import com.sendspindroid.ui.adaptive.LocalFormFactor
-import com.sendspindroid.ui.adaptive.overscanSafe
+import com.sendspindroid.ui.adaptive.overscanSafeHorizontal
+import com.sendspindroid.ui.adaptive.TvOverscanVertical
 import com.sendspindroid.model.LocalConnection
 import com.sendspindroid.model.RemoteConnection
 import com.sendspindroid.model.UnifiedServer
@@ -165,7 +167,9 @@ private fun ServerListScreenContent(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .overscanSafe(),
+            // The lists scroll to the very top and bottom of the screen, and
+            // keep the rest of the margin as their content padding
+            .overscanSafeHorizontal(),
         contentAlignment = if (maxWidth != null) Alignment.TopCenter else Alignment.TopStart
     ) {
         if (!hasSavedServers) {
@@ -269,16 +273,19 @@ private fun ServerListScreenContent(
                 modifier = contentModifier,
                 state = listState,
                 contentPadding = if (isTv) {
-                    PaddingValues()
+                    PaddingValues(vertical = TvOverscanVertical)
                 } else {
                     PaddingValues(bottom = 88.dp + navigationBarHeight) // Space for FAB
                 }
             ) {
                 item(key = "mode") {
-                    ConnectionModeCard(
-                        mode = mode,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)
-                    )
+                    Surface(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow
+                    ) {
+                        ConnectionModeCard(mode = mode, modifier = Modifier.padding(20.dp))
+                    }
                 }
 
                 // Saved Servers Section

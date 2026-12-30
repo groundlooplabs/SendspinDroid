@@ -1,5 +1,12 @@
 package com.sendspindroid.ui.main
 
+import com.sendspindroid.ui.tv.tvControlsAlpha
+import com.sendspindroid.ui.tv.LocalTvIdle
+import com.sendspindroid.ui.tv.AllowTvIdle
+import com.sendspindroid.ui.main.components.GroupPill
+import com.sendspindroid.ui.main.components.TrackInfo
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -222,7 +229,9 @@ fun NowPlayingScreen(
                     onNextClick = onNextClick,
                     onSwitchGroupClick = onSwitchGroupClick,
                     seekable = seekable && controlsEnabled,
-                    onSeek = onSeek
+                    onSeek = onSeek,
+                    canIdle = reconnectingState == null &&
+                        connectionState is AppConnectionState.Connected
                 )
             }
             isLandscape -> {
@@ -345,83 +354,40 @@ private fun NowPlayingPortrait(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .heightIn(min = maxHeight)
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = 24.dp)
+                .wrapContentWidth()
+                .widthIn(max = PORTRAIT_MAX_WIDTH),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // Album Art: the height the rest leaves, up to 70% of the width
+            // Album Art: the height the rest leaves, up to the full width
             Box(
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .fillMaxWidth(0.7f),
+                modifier = Modifier.weight(1f, fill = false),
                 contentAlignment = Alignment.Center
             ) {
                 AlbumArtCard(
                     artworkSource = artworkSource,
-                    isBuffering = isBuffering
+                    isBuffering = isBuffering,
+                    maxWidth = PORTRAIT_MAX_WIDTH
                 )
             }
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Track Title
-            Text(
-                text = metadata.title.ifEmpty { stringResource(R.string.not_playing) },
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                letterSpacing = (-0.02).sp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { liveRegion = LiveRegionMode.Polite }
+            TrackInfo(
+                metadata = metadata,
+                albumArtist = albumArtist,
+                titleStyle = MaterialTheme.typography.headlineSmall,
+                artistStyle = MaterialTheme.typography.titleMedium,
+                detailStyle = MaterialTheme.typography.bodyMedium
             )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // Artist / Album
-            val metadataText = buildMetadataString(metadata.artist, metadata.album, metadata.year)
-            if (metadataText.isNotEmpty()) {
-                Text(
-                    text = metadataText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { liveRegion = LiveRegionMode.Polite }
-                )
-            }
-
-            // Album Artist
-            if (albumArtist != null) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(R.string.album_artist_label, albumArtist),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            // Group Name
             if (groupName.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.group_label, groupName),
+                Spacer(modifier = Modifier.height(10.dp))
+                GroupPill(
+                    groupName = groupName,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    modifier = Modifier.align(Alignment.Start)
                 )
             }
 
@@ -477,6 +443,9 @@ private fun NowPlayingPortrait(
     }
 }
 
+/** The widest the portrait column gets, on a tablet held upright. */
+private val PORTRAIT_MAX_WIDTH = 560.dp
+
 /**
  * Landscape layout: Album art on left, controls on right.
  */
@@ -521,10 +490,10 @@ private fun NowPlayingLandscape(
                 artworkSource = artworkSource,
                 isBuffering = isBuffering,
                 modifier = Modifier.fillMaxHeight(),
-                maxWidth = minOf(320.dp, width * 0.4f)
+                maxWidth = minOf(480.dp, width * 0.42f)
             )
 
-            Spacer(modifier = Modifier.width(24.dp))
+            Spacer(modifier = Modifier.width(if (compactHeight) 24.dp else 40.dp))
 
             // Right: Track Info + Controls, centred, scrolling when they do
             // not fit. The minimum height gives the centring room to work in
@@ -537,61 +506,28 @@ private fun NowPlayingLandscape(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                // Track Title
-                Text(
-                    text = metadata.title.ifEmpty { stringResource(R.string.not_playing) },
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    letterSpacing = (-0.02).sp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { liveRegion = LiveRegionMode.Polite }
+                TrackInfo(
+                    metadata = metadata,
+                    albumArtist = albumArtist,
+                    titleStyle = if (compactHeight) {
+                        MaterialTheme.typography.headlineSmall
+                    } else {
+                        MaterialTheme.typography.headlineLarge
+                    },
+                    artistStyle = if (compactHeight) {
+                        MaterialTheme.typography.titleMedium
+                    } else {
+                        MaterialTheme.typography.titleLarge
+                    },
+                    detailStyle = MaterialTheme.typography.bodyLarge,
+                    oneLine = compactHeight
                 )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Artist / Album
-                val metadataText = buildMetadataString(metadata.artist, metadata.album, metadata.year)
-                if (metadataText.isNotEmpty()) {
-                    Text(
-                        text = metadataText,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                // Album Artist
-                if (albumArtist != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(R.string.album_artist_label, albumArtist),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                // Group Name
                 if (groupName.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.group_label, groupName),
+                    Spacer(modifier = Modifier.height(if (compactHeight) 4.dp else 12.dp))
+                    GroupPill(
+                        groupName = groupName,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        modifier = Modifier.align(Alignment.Start)
                     )
                 }
 
@@ -647,10 +583,12 @@ private fun NowPlayingLandscape(
 }
 
 /**
- * TV cinematic layout: Large album art left, metadata + controls right.
+ * TV layout: the cover at left, what is playing and the controls at right.
  * No volume slider (TV remote handles volume). Visual progress bar, which
  * Left and Right step through when [seekable].
- * D-pad focus management with focus rings on all interactive elements.
+ *
+ * Once the remote has been left alone while music plays, the controls fade
+ * out (TvIdleFrame) and what is playing moves down to the middle.
  */
 @Composable
 private fun NowPlayingTv(
@@ -672,15 +610,21 @@ private fun NowPlayingTv(
     onSwitchGroupClick: () -> Unit,
     seekable: Boolean = false,
     onSeek: (Long) -> Unit = {},
+    canIdle: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val formFactor = LocalFormFactor.current
     val playFocusRequester = remember { FocusRequester() }
+    val menuOpen = LocalTvMenuOpen.current
 
     // Auto-focus Play button on first composition, or when the controls are
     // enabled: just connected, the player has no state yet. Not while the
     // user has the side menu open.
-    TvInitialFocus(playFocusRequester, canFocus = controlsEnabled && !LocalTvMenuOpen.current)
+    TvInitialFocus(playFocusRequester, canFocus = controlsEnabled && !menuOpen)
+
+    AllowTvIdle(canIdle && isPlaying && controlsEnabled && !menuOpen)
+    val controlsAlpha = tvControlsAlpha(LocalTvIdle.current)
+    val playButtonSize = AdaptiveDefaults.playButtonSize(formFactor)
 
     Row(
         modifier = modifier
@@ -688,134 +632,98 @@ private fun NowPlayingTv(
             .overscanSafe(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Main content area
-        Row(
+        // Clear of the side menu's rail
+        Spacer(modifier = Modifier.width(20.dp))
+
+        AlbumArtCard(
+            artworkSource = artworkSource,
+            isBuffering = isBuffering,
+            maxWidth = AdaptiveDefaults.albumArtMaxSize(formFactor),
+            focusFallback = playFocusRequester
+        )
+
+        Spacer(modifier = Modifier.width(44.dp))
+
+        Column(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight(),
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxHeight()
+                // Half of what the row of controls takes up, as it goes
+                .graphicsLayer {
+                    translationY = (1f - controlsAlpha.value) * (playButtonSize + CONTROLS_GAP).toPx() / 2
+                }
+                // The controls are disabled while nothing plays, and lose focus
+                .then(rememberFocusReturn(controlsEnabled, playFocusRequester)),
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.Center
         ) {
-            // Left: Album Art
-            AlbumArtCard(
-                artworkSource = artworkSource,
-                isBuffering = isBuffering,
-                maxWidth = AdaptiveDefaults.albumArtMaxSize(formFactor),
-                focusFallback = playFocusRequester
+            // The line height has to grow with the size, or the two lines of
+            // a long title overlap.
+            val titleSize = AdaptiveDefaults.titleTextSize(formFactor)
+            TrackInfo(
+                metadata = metadata,
+                albumArtist = albumArtist,
+                titleStyle = MaterialTheme.typography.displaySmall.copy(
+                    fontSize = titleSize,
+                    lineHeight = titleSize * 1.15f
+                ),
+                artistStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Medium),
+                detailStyle = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = AdaptiveDefaults.detailTextSize(formFactor)
+                )
             )
 
-            Spacer(modifier = Modifier.width(40.dp))
-
-            // Right: Metadata + Controls
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    // The controls are disabled while nothing plays, and lose focus
-                    .then(rememberFocusReturn(controlsEnabled, playFocusRequester)),
-                horizontalAlignment = Alignment.Start,
-                verticalArrangement = Arrangement.Center
-            ) {
-                // Track Title. The line height has to grow with the size, or
-                // the two lines of a long title overlap.
-                val titleSize = AdaptiveDefaults.titleTextSize(formFactor)
-                Text(
-                    text = metadata.title.ifEmpty { stringResource(R.string.not_playing) },
-                    fontSize = titleSize,
-                    lineHeight = titleSize * 1.2f,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Start,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    letterSpacing = (-0.02).sp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { liveRegion = LiveRegionMode.Polite }
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Artist / Album
-                val metadataText = buildMetadataString(metadata.artist, metadata.album, metadata.year)
-                if (metadataText.isNotEmpty()) {
-                    Text(
-                        text = metadataText,
-                        fontSize = AdaptiveDefaults.bodyTextSize(formFactor),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Start,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth()
+            if (groupName.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(14.dp))
+                GroupPill(
+                    groupName = groupName,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = AdaptiveDefaults.captionTextSize(formFactor)
                     )
-                }
-
-                // Album Artist
-                if (albumArtist != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(R.string.album_artist_label, albumArtist),
-                        fontSize = AdaptiveDefaults.captionTextSize(formFactor),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Start,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                // Group Name
-                if (groupName.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.group_label, groupName),
-                        fontSize = AdaptiveDefaults.captionTextSize(formFactor),
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.Start,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // TV Progress Bar (visual bar + timestamps)
-                TvTrackProgressBar(
-                    positionMs = positionMs,
-                    durationMs = durationMs,
-                    playbackSpeed = playbackSpeed,
-                    accentColor = accentColor,
-                    positionUpdatedAt = positionUpdatedAt,
-                    seekable = seekable,
-                    onSeek = onSeek,
-                    modifier = rememberFocusFallback(
-                        canFocus = seekable && durationMs > 0,
-                        fallback = playFocusRequester
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Transport Controls (TV-sized)
-                PlaybackControls(
-                    isPlaying = isPlaying,
-                    isEnabled = controlsEnabled,
-                    onPreviousClick = onPreviousClick,
-                    onPlayPauseClick = onPlayPauseClick,
-                    onNextClick = onNextClick,
-                    showSecondaryRow = true,
-                    secondaryInline = true,
-                    secondaryButtonSize = AdaptiveDefaults.secondaryButtonSize(formFactor),
-                    playButtonSize = AdaptiveDefaults.playButtonSize(formFactor),
-                    controlButtonSize = AdaptiveDefaults.controlButtonSize(formFactor),
-                    buttonGap = 20.dp,
-                    playFocusRequester = playFocusRequester,
-                    isSwitchGroupEnabled = controlsEnabled,
-                    onSwitchGroupClick = onSwitchGroupClick
                 )
             }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            TvTrackProgressBar(
+                positionMs = positionMs,
+                durationMs = durationMs,
+                playbackSpeed = playbackSpeed,
+                accentColor = accentColor,
+                positionUpdatedAt = positionUpdatedAt,
+                seekable = seekable,
+                onSeek = onSeek,
+                modifier = rememberFocusFallback(
+                    canFocus = seekable && durationMs > 0,
+                    fallback = playFocusRequester
+                )
+            )
+
+            Spacer(modifier = Modifier.height(CONTROLS_GAP))
+
+            PlaybackControls(
+                isPlaying = isPlaying,
+                isEnabled = controlsEnabled,
+                onPreviousClick = onPreviousClick,
+                onPlayPauseClick = onPlayPauseClick,
+                onNextClick = onNextClick,
+                modifier = Modifier.graphicsLayer { alpha = controlsAlpha.value },
+                showSecondaryRow = true,
+                secondaryInline = true,
+                secondaryButtonSize = AdaptiveDefaults.secondaryButtonSize(formFactor),
+                playButtonSize = playButtonSize,
+                controlButtonSize = AdaptiveDefaults.controlButtonSize(formFactor),
+                buttonGap = 20.dp,
+                playFocusRequester = playFocusRequester,
+                isSwitchGroupEnabled = controlsEnabled,
+                onSwitchGroupClick = onSwitchGroupClick
+            )
         }
     }
 }
+
+/** Between the TV's progress bar and its controls. */
+private val CONTROLS_GAP = 20.dp
 
 /**
  * Builds the metadata string from artist, album and year: the artist and the

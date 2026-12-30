@@ -70,7 +70,8 @@ class NowPlayingAlbumArtistYearTest {
     fun `a phone shows the year, but not the album artist`() {
         show(FormFactor.PHONE)
 
-        assertLine("Queen \u2022 Now 44 (1999)")
+        assertLine("Queen")
+        assertLine("Now 44 (1999)")
         assertNoAlbumArtist()
     }
 
@@ -89,7 +90,8 @@ class NowPlayingAlbumArtistYearTest {
     fun `a tablet shows the year, and the album artist`() {
         show(FormFactor.TABLET_7)
 
-        assertLine("Queen \u2022 Now 44 (1999)")
+        assertLine("Queen")
+        assertLine("Now 44 (1999)")
         assertLine("Album artist: Various Artists")
     }
 
@@ -98,7 +100,8 @@ class NowPlayingAlbumArtistYearTest {
     fun `a tablet on its side shows the year, and the album artist`() {
         show(FormFactor.TABLET_10)
 
-        assertLine("Queen \u2022 Now 44 (1999)")
+        assertLine("Queen")
+        assertLine("Now 44 (1999)")
         assertLine("Album artist: Various Artists")
     }
 
@@ -107,7 +110,8 @@ class NowPlayingAlbumArtistYearTest {
     fun `a TV shows the year, and the album artist`() {
         show(FormFactor.TV)
 
-        assertLine("Queen \u2022 Now 44 (1999)")
+        assertLine("Queen")
+        assertLine("Now 44 (1999)")
         assertLine("Album artist: Various Artists")
     }
 
@@ -116,7 +120,8 @@ class NowPlayingAlbumArtistYearTest {
     fun `a TV does not repeat an album artist that is the track artist`() {
         show(FormFactor.TV, albumArtist = "Queen", year = 1975)
 
-        assertLine("Queen \u2022 Now 44 (1975)")
+        assertLine("Queen")
+        assertLine("Now 44 (1975)")
         assertNoAlbumArtist()
     }
 
@@ -125,7 +130,8 @@ class NowPlayingAlbumArtistYearTest {
     fun `a track without them reads as it did`() {
         show(FormFactor.TABLET_7, albumArtist = null, year = null)
 
-        assertLine("Queen \u2022 Now 44")
+        assertLine("Queen")
+        assertLine("Now 44")
         assertNoAlbumArtist()
     }
 
